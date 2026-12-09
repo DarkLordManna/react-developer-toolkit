@@ -47,7 +47,7 @@ export default function App() {
     <div style={styles.shell}>
       {/* Left: component list */}
       <aside style={styles.left}>
-        <h1 style={styles.title}>@darklordmanna/react-toolkit</h1>
+        <h1 style={styles.title}>@theking_slayer/react-toolkit</h1>
         <ul style={{ ...styles.list }}>
           {demos.map((d) => (
             <li key={d.key}>

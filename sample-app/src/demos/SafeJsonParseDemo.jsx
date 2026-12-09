@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { safeJsonParse } from "@darklordmanna/react-toolkit";
+import { safeJsonParse } from "@theking_slayer/react-toolkit";
 import code from "../../../packages/react-toolkit/src/utils/safeJsonParse.js?raw";
 
 function Demo() {

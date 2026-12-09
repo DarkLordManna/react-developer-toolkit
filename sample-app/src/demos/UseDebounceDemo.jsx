@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useDebounce } from "@darklordmanna/react-toolkit";
+import { useDebounce } from "@theking_slayer/react-toolkit";
 import code from "../../../packages/react-toolkit/src/hooks/useDebounce.js?raw";
 
 function Demo() {

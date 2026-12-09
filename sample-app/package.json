@@ -8,7 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@darklordmanna/react-toolkit": "file:../packages/react-toolkit",
+    "@theking_slayer/react-toolkit": "file:../packages/react-toolkit",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

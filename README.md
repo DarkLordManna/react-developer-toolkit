@@ -6,7 +6,7 @@ beyond React as a peer dependency.
 
 ## Package
 
-`@darklordmanna/react-toolkit` (npm, to be published — currently in
+`@theking_slayer/react-toolkit` (npm, to be published — currently in
 development)
 
 ## Features
@@ -29,18 +29,18 @@ development)
 ## Installation
 
 ```bash
-npm install @darklordmanna/react-toolkit
+npm install @theking_slayer/react-toolkit
 ```
 
 ## Usage
 
 ```js
 import { useDebounce, useLocalStorage, safeJsonParse, groupBy } from
-  "@darklordmanna/react-toolkit";
+  "@theking_slayer/react-toolkit";
 
 // or use subpath imports to load only what you need:
-import { safeJsonParse, groupBy } from "@darklordmanna/react-toolkit/utils";
-import { useDebounce, useLocalStorage } from "@darklordmanna/react-toolkit/hooks";
+import { safeJsonParse, groupBy } from "@theking_slayer/react-toolkit/utils";
+import { useDebounce, useLocalStorage } from "@theking_slayer/react-toolkit/hooks";
 ```
 
 ### useDebounce

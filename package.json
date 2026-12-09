@@ -4,12 +4,12 @@
   "private": true,
   "description": "React Developer Toolkit - monorepo",
   "scripts": {
-    "build": "npm run build -w @darklordmanna/react-toolkit",
-    "test": "npm run test -w @darklordmanna/react-toolkit",
-    "lint": "npm run lint -w @darklordmanna/react-toolkit",
-    "format": "npm run format -w @darklordmanna/react-toolkit",
-    "format:check": "npm run format:check -w @darklordmanna/react-toolkit",
-    "pack": "npm run pack -w @darklordmanna/react-toolkit"
+    "build": "npm run build -w @theking_slayer/react-toolkit",
+    "test": "npm run test -w @theking_slayer/react-toolkit",
+    "lint": "npm run lint -w @theking_slayer/react-toolkit",
+    "format": "npm run format -w @theking_slayer/react-toolkit",
+    "format:check": "npm run format:check -w @theking_slayer/react-toolkit",
+    "pack": "npm run pack -w @theking_slayer/react-toolkit"
   },
   "workspaces": [
     "packages/react-toolkit",

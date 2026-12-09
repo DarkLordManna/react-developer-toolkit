@@ -1,4 +1,4 @@
-import { useLocalStorage } from "@darklordmanna/react-toolkit";
+import { useLocalStorage } from "@theking_slayer/react-toolkit";
 import code from "../../../packages/react-toolkit/src/hooks/useLocalStorage.js?raw";
 
 function Demo() {

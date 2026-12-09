@@ -1,7 +1,16 @@
 {
-  "name": "@darklordmanna/react-toolkit",
-  "version": "0.0.0",
+  "name": "@theking_slayer/react-toolkit",
+  "version": "0.0.1",
   "description": "A small, modular, tree-shakeable toolkit of React hooks and JavaScript utilities",
+  "author": "DarkLordManna",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DarkLordManna/react-developer-toolkit.git"
+  },
+  "homepage": "https://github.com/DarkLordManna/react-developer-toolkit#readme",
+  "bugs": {
+    "url": "https://github.com/DarkLordManna/react-developer-toolkit/issues"
+  },
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
