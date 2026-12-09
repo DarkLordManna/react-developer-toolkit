@@ -6,8 +6,9 @@ beyond React as a peer dependency.
 
 ## Package
 
-`@theking_slayer/react-toolkit` (npm, to be published — currently in
-development)
+`@theking_slayer/react-toolkit` (npm, published)
+
+Published and tested to npm as v0.0.1.
 
 ## Features
 
