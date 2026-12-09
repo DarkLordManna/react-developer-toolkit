@@ -1,0 +1,19 @@
+{
+  "name": "react-developer-toolkit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "React Developer Toolkit - monorepo",
+  "scripts": {
+    "build": "npm run build -w @darklordmanna/react-toolkit",
+    "test": "npm run test -w @darklordmanna/react-toolkit",
+    "lint": "npm run lint -w @darklordmanna/react-toolkit",
+    "format": "npm run format -w @darklordmanna/react-toolkit",
+    "format:check": "npm run format:check -w @darklordmanna/react-toolkit",
+    "pack": "npm run pack -w @darklordmanna/react-toolkit"
+  },
+  "workspaces": [
+    "packages/react-toolkit",
+    "sample-app"
+  ],
+  "license": "MIT"
+}
