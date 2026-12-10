@@ -50,6 +50,8 @@ const cardBorders = {
   none: { description: "None" },
 };
 
+const CARD_CLASS = "my-card";
+
 export default function CardBuilder() {
   const [state, setState] = useState(defaultState);
   const [copied, setCopied] = useState(false);
@@ -81,43 +83,9 @@ export default function CardBuilder() {
   };
 
   function generateJsx() {
-    const s = state;
-    const isGlass = s.theme === "glass";
-    const bg = isGlass ? "rgba(255, 255, 255, 0.1)" : s.bgColor;
-    const color = isGlass ? "#e6edf3" : "#1a1a1a";
-    const border =
-      s.border === "none"
-        ? "none"
-        : s.border === "dashed"
-          ? "1px dashed #888"
-          : "1px solid #e0e0e0";
-    const shadow = s.shadowColor ? `0 4px 10px ${s.shadowColor}` : s.shadow;
-
-    const parts = [
-      `background: "${bg}",`,
-      `color: "${color}",`,
-      ...(isGlass ? ['backdropFilter: "blur(10px)",'] : []),
-      `border: "${border}",`,
-      `boxShadow: "${shadow}",`,
-      `borderRadius: "8px",`,
-    ];
-    if (s.padding) parts.push(`padding: "${s.padding}",`);
-    if (s.fontSize) parts.push(`fontSize: "${s.fontSize}",`);
-    if (s.width) parts.push(`width: "${s.width}",`);
-    if (s.height) parts.push(`minHeight: "${s.height}",`);
-    parts.push(`fontFamily: "system-ui, sans-serif",`);
-
-    const styleStr = parts.join("\n      ");
-
-    return `import React from "react";
-
-export default function Card({ children }) {
+    return `export default function Card({ children }) {
   return (
-    <div
-      style={{
-      ${styleStr}
-      }}
-    >
+    <div className="${CARD_CLASS}">
       {children || "Card content"}
     </div>
   );
@@ -130,14 +98,10 @@ export default function Card({ children }) {
     const bg = isGlass ? "rgba(255, 255, 255, 0.1)" : s.bgColor;
     const color = isGlass ? "#e6edf3" : "#1a1a1a";
     const border =
-      s.border === "none"
-        ? "none"
-        : s.border === "dashed"
-          ? "1px dashed #888"
-          : "1px solid #e0e0e0";
+      s.border === "none" ? "none" : s.border === "dashed" ? "1px dashed #888" : "1px solid #e0e0e0";
     const shadow = s.shadowColor ? `0 4px 10px ${s.shadowColor}` : s.shadow;
 
-    let css = `.card {
+    let css = `.${CARD_CLASS} {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -163,14 +127,6 @@ export default function Card({ children }) {
 
   return (
     <div style={styles.shell}>
-      {/* A: Card Preview */}
-      <aside style={styles.previewCol}>
-        <h2 style={styles.colTitle}>Card Preview</h2>
-        <div style={styles.thumbArea}>
-          <Card {...state}>Hello World</Card>
-        </div>
-      </aside>
-
       {/* B: Properties */}
       <section style={styles.propsCol}>
         <h2 style={styles.colTitle}>Properties</h2>
@@ -294,10 +250,6 @@ export default function Card({ children }) {
             placeholder="e.g. 14px"
           />
         </div>
-
-        <button onClick={toggleCode} style={styles.purpleBtn}>
-          {state.showCode ? "hide code" : "generate code"}
-        </button>
       </section>
 
       {/* C: Preview + Code */}
@@ -350,34 +302,11 @@ const styles = {
     alignItems: "stretch",
     minHeight: 0,
   },
-  previewCol: {
-    width: 200,
-    flexShrink: 0,
-    borderRight: "1px solid #ddd",
-    padding: 16,
-    boxSizing: "border-box",
-    overflowY: "auto",
-    backgroundColor: "#f6f8fa",
-    display: "flex",
-    flexDirection: "column",
-    gap: 16,
-  },
   colTitle: {
     fontSize: 15,
     fontWeight: 600,
     margin: 0,
     textAlign: "center",
-  },
-  thumbArea: {
-    width: "100%",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#fff",
-    border: "1px solid #eee",
-    borderRadius: 8,
-    padding: 12,
-    minHeight: 90,
   },
   propsCol: {
     width: 300,
@@ -422,18 +351,9 @@ const styles = {
     fontFamily: "inherit",
     boxSizing: "border-box",
   },
-  purpleBtn: {
-    background: "#6366f1",
-    color: "#fff",
-    border: "none",
-    borderRadius: 6,
-    padding: "10px 16px",
-    fontSize: 14,
-    cursor: "pointer",
-    fontFamily: "inherit",
-  },
   rightCol: {
     flex: 1,
+    minWidth: 320,
     padding: 16,
     boxSizing: "border-box",
     overflowY: "auto",
