@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.0.4] - 2026-12-10
+
+### Added
+- Card Name input: edit the card's `className` from the Properties panel
+  (default: `navCard`)
+- Generated JSX/CSS now use className-based styling instead of inline styles
+- Live preview receives injected CSS so classNames actually style the output
+
+### Fixed
+- `tsup.config.js`: Fixed JSX runtime bug (was using classic transform; now
+  uses automatic with `esbuildOptions.options.jsx = "automatic"`)
+
 ## [0.0.3] - 2026-12-10
 
 ### Added
