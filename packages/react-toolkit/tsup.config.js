@@ -13,5 +13,7 @@ export default defineConfig({
   sourcemap: true,
   splitting: false,
   minify: false,
-  jsx: "automatic",
+  esbuildOptions(options) {
+    options.jsx = "automatic";
+  },
 });

@@ -18,8 +18,6 @@ const cardBorders = {
   none: { description: "None" },
 };
 
-const CARD_CLASS = "my-card";
-
 // registry of content elements addable into the card
 const contentElements = {
   title: {
@@ -116,6 +114,58 @@ function uid() {
   return Math.random().toString(36).slice(2, 8);
 }
 
+// assign a className to every element: `${name}-${type}`, with a -2/-3/...
+// suffix for duplicate types (first of a type has no suffix)
+function assignClasses(name, elements) {
+  const counts = {};
+  return elements.map((el) => {
+    counts[el.type] = (counts[el.type] || 0) + 1;
+    const n = counts[el.type];
+    const cls = n === 1 ? `${name}-${el.type}` : `${name}-${el.type}-${n}`;
+    return { id: el.id, cls };
+  });
+}
+
+// css declarations for one element type (used for the generated CSS file)
+function elCss(type, p) {
+  switch (type) {
+    case "title":
+      return `font-size: ${p.size};\n  margin: 0;`;
+    case "subtitle":
+      return `font-size: ${p.size};\n  opacity: 0.7;\n  margin: 4px 0;`;
+    case "body":
+      return `margin: 8px 0;`;
+    case "button":
+      return `background: ${p.color};\n  color: #fff;\n  border: none;\n  border-radius: 6px;\n  padding: 8px 14px;\n  cursor: pointer;`;
+    case "image":
+      return `width: ${p.size};\n  height: ${p.size};\n  object-fit: cover;\n  border-radius: ${
+        p.shape === "circle" ? "50%" : 8
+      };`;
+    case "icon":
+      return `color: ${p.color};\n  font-size: 1.4rem;`;
+    case "badge":
+      return `background: ${p.color};\n  color: #fff;\n  border-radius: 999px;\n  padding: 2px 8px;\n  font-size: 12px;`;
+    case "divider":
+      return `border: none;\n  border-top: 1px solid rgba(128, 128, 128, 0.4);\n  margin: 8px 0;`;
+    case "list":
+      return `margin: 8px 0;\n  padding-left: 20px;`;
+    case "link":
+      return `color: #6366f1;`;
+    case "stat":
+      return `text-align: center;`;
+    case "rating":
+      return `color: #f5a623;`;
+    case "progress":
+      return `width: 100%;\n  height: 8px;\n  background: rgba(0, 0, 0, 0.1);\n  border-radius: 999px;`;
+    case "footer":
+      return `font-size: 12px;\n  opacity: 0.6;\n  margin: 8px 0;`;
+    case "toggle":
+      return `display: flex;\n  align-items: center;\n  gap: 6px;\n  cursor: pointer;`;
+    default:
+      return null;
+  }
+}
+
 export function Card({
   theme,
   border,
@@ -125,6 +175,7 @@ export function Card({
   width,
   height,
   bgColor,
+  className,
   children,
 }) {
   const isGlass = theme === "glass";
@@ -147,81 +198,36 @@ export function Card({
     ...(height && { minHeight: height }),
   };
 
-  return <div style={style}>{children || "Card content"}</div>;
+  return (
+    <div className={className} style={style}>
+      {children || "Card content"}
+    </div>
+  );
 }
 
-// live renderer for each element type
-function renderElement(type, p) {
+// live renderer for each element type (className carries styling; the
+// generated CSS file provides those declarations)
+function renderElement(type, p, cls) {
   switch (type) {
     case "title":
-      return <h3 style={{ fontSize: p.size, margin: 0 }}>{p.text}</h3>;
+      return <h3 className={cls}>{p.text}</h3>;
     case "subtitle":
-      return (
-        <p style={{ fontSize: p.size, opacity: 0.7, margin: "4px 0" }}>
-          {p.text}
-        </p>
-      );
+      return <p className={cls}>{p.text}</p>;
     case "body":
-      return <p style={{ margin: "8px 0" }}>{p.text}</p>;
+      return <p className={cls}>{p.text}</p>;
     case "button":
-      return (
-        <button
-          style={{
-            background: p.color,
-            color: "#fff",
-            border: "none",
-            borderRadius: 6,
-            padding: "8px 14px",
-            cursor: "pointer",
-          }}
-        >
-          {p.label}
-        </button>
-      );
+      return <button className={cls}>{p.label}</button>;
     case "image":
-      return (
-        <img
-          src={p.src}
-          alt=""
-          style={{
-            width: p.size,
-            height: p.size,
-            objectFit: "cover",
-            borderRadius: p.shape === "circle" ? "50%" : 8,
-          }}
-        />
-      );
+      return <img className={cls} src={p.src} alt="" />;
     case "icon":
-      return (
-        <span style={{ color: p.color, fontSize: "1.4rem" }}>{p.name}</span>
-      );
+      return <span className={cls}>{p.name}</span>;
     case "badge":
-      return (
-        <span
-          style={{
-            background: p.color,
-            color: "#fff",
-            borderRadius: 999,
-            padding: "2px 8px",
-            fontSize: 12,
-          }}
-        >
-          {p.text}
-        </span>
-      );
+      return <span className={cls}>{p.text}</span>;
     case "divider":
-      return (
-        <hr
-          style={{
-            border: "none",
-            borderTop: "1px solid rgba(128,128,128,0.4)",
-            margin: "8px 0",
-          }}
-        />
-      );
+      return <hr className={cls} />;
     case "list":
       return (
-        <ul style={{ margin: "8px 0", paddingLeft: 20 }}>
+        <ul className={cls}>
           {p.items.split(",").map((s, i) => (
             <li key={i}>{s.trim()}</li>
           ))}
@@ -229,58 +235,35 @@ function renderElement(type, p) {
       );
     case "link":
       return (
-        <a href={p.href} style={{ color: "#6366f1" }}>
+        <a className={cls} href={p.href}>
           {p.text}
         </a>
       );
     case "stat":
       return (
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: "1.8rem", fontWeight: 700 }}>{p.value}</div>
-          <div style={{ fontSize: 12, opacity: 0.7 }}>{p.label}</div>
+        <div className={cls}>
+          <div>{p.value}</div>
+          <div>{p.label}</div>
         </div>
       );
     case "rating":
       return (
-        <div style={{ color: "#f5a623" }}>
+        <div className={cls}>
           {"★".repeat(+p.value || 0)}
           {"☆".repeat(Math.max(0, (+p.max || 0) - (+p.value || 0)))}
         </div>
       );
     case "progress":
       return (
-        <div
-          style={{
-            width: "100%",
-            height: 8,
-            background: "rgba(0,0,0,0.1)",
-            borderRadius: 999,
-          }}
-        >
-          <div
-            style={{
-              width: `${p.value}%`,
-              height: "100%",
-              background: p.color,
-              borderRadius: 999,
-            }}
-          />
+        <div className={cls}>
+          <div> </div>
         </div>
       );
     case "footer":
-      return (
-        <p style={{ fontSize: 12, opacity: 0.6, margin: "8px 0" }}>{p.text}</p>
-      );
+      return <p className={cls}>{p.text}</p>;
     case "toggle":
       return (
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            cursor: "pointer",
-          }}
-        >
+        <label className={cls}>
           <input type="checkbox" checked={p.on === "true"} readOnly />
           {p.label}
         </label>
@@ -291,6 +274,7 @@ function renderElement(type, p) {
 }
 
 const defaultState = {
+  name: "navCard",
   theme: "solid",
   bgColor: "#ffffff",
   border: "solid",
@@ -360,51 +344,43 @@ export default function CardBuilder() {
     }
   };
 
-  function elJsx(type, p) {
+  function elJsx(type, p, cls) {
     switch (type) {
       case "title":
-        return `<h3 style={{ fontSize: "${p.size}" }}>{${JSON.stringify(p.text)}}</h3>`;
+        return `<h3 className="${cls}">${JSON.stringify(p.text)}</h3>`;
       case "subtitle":
-        return `<p style={{ fontSize: "${p.size}", opacity: 0.7, margin: "4px 0" }}>{${JSON.stringify(p.text)}}</p>`;
+        return `<p className="${cls}">${JSON.stringify(p.text)}</p>`;
       case "body":
-        return `<p style={{ margin: "8px 0" }}>{${JSON.stringify(p.text)}}</p>`;
+        return `<p className="${cls}">${JSON.stringify(p.text)}</p>`;
       case "button":
-        return `<button style={{ background: "${p.color}", color: "#fff", border: "none", borderRadius: 6, padding: "8px 14px" }}>{${JSON.stringify(
-          p.label
-        )}}</button>`;
+        return `<button className="${cls}">${JSON.stringify(p.label)}</button>`;
       case "image":
-        return `<img src="${p.src}" alt="" style={{ width: "${p.size}", height: "${p.size}", objectFit: "cover", borderRadius: ${
-          p.shape === "circle" ? '"50%"' : 8
-        } }} />`;
+        return `<img className="${cls}" src="${p.src}" alt="" />`;
       case "icon":
-        return `<span style={{ color: "${p.color}", fontSize: "1.4rem" }}>{${JSON.stringify(p.name)}}</span>`;
+        return `<span className="${cls}">${JSON.stringify(p.name)}</span>`;
       case "badge":
-        return `<span style={{ background: "${p.color}", color: "#fff", borderRadius: 999, padding: "2px 8px", fontSize: 12 }}>{${JSON.stringify(
-          p.text
-        )}}</span>`;
+        return `<span className="${cls}">${JSON.stringify(p.text)}</span>`;
       case "divider":
-        return `<hr style={{ border: "none", borderTop: "1px solid rgba(128,128,128,0.4)", margin: "8px 0" }} />`;
+        return `<hr className="${cls}" />`;
       case "list":
-        return `<ul>\n${p.items
+        return `<ul className="${cls}">\n${p.items
           .split(",")
-          .map((s) => `<li>${s.trim()}</li>`)
-          .join("\n")}\n      </ul>`;
+          .map((s) => `          <li>${s.trim()}</li>`)
+          .join("\n")}\n        </ul>`;
       case "link":
-        return `<a href="${p.href}">${p.text}</a>`;
+        return `<a className="${cls}" href="${p.href}">${p.text}</a>`;
       case "stat":
-        return `<div><div style={{ fontSize: "1.8rem", fontWeight: 700 }}>{${JSON.stringify(
-          p.value
-        )}}</div><div style={{ fontSize: 12, opacity: 0.7 }}>{${JSON.stringify(p.label)}}</div></div>`;
+        return `<div className="${cls}"><div>${JSON.stringify(p.value)}</div><div>${JSON.stringify(p.label)}</div></div>`;
       case "rating":
-        return `<div style={{ color: "#f5a623" }}>{${JSON.stringify("★".repeat(+p.value || 0))}}</div>`;
+        return `<div className="${cls}">${JSON.stringify("★".repeat(+p.value || 0))}</div>`;
       case "progress":
-        return `<div style={{ width: "100%", height: 8, background: "rgba(0,0,0,0.1)", borderRadius: 999 }}><div style={{ width: "${p.value}%", height: "100%", background: "${p.color}", borderRadius: 999 }} /></div>`;
+        return `<div className="${cls}"><div></div></div>`;
       case "footer":
-        return `<p style={{ fontSize: 12, opacity: 0.6, margin: "8px 0" }}>{${JSON.stringify(p.text)}}</p>`;
+        return `<p className="${cls}">${JSON.stringify(p.text)}</p>`;
       case "toggle":
-        return `<label style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" ${
+        return `<label className="${cls}"><input type="checkbox" ${
           p.on === "true" ? "checked" : ""
-        } />{${JSON.stringify(p.label)}}</label>`;
+        } />${JSON.stringify(p.label)}</label>`;
       default:
         return null;
     }
@@ -412,14 +388,17 @@ export default function CardBuilder() {
 
   function generateJsx() {
     const inner = state.elements
-      .map((el) => elJsx(el.type, el.props))
+      .map((el) => {
+        const cls = assignClasses(state.name, [el])[0].cls;
+        return elJsx(el.type, el.props, cls);
+      })
       .filter(Boolean);
     const body = inner.length
       ? inner.map((l) => "      " + l).join("\n")
       : '      {children || "Hello World"}';
     return `export default function Card({ children }) {
   return (
-    <div className="${CARD_CLASS}">
+    <div className="${state.name}">
 ${body}
     </div>
   );
@@ -438,7 +417,17 @@ ${body}
           ? "1px dashed #888"
           : "1px solid #e0e0e0";
 
-    let css = `.${CARD_CLASS} {
+    const elementClasses = assignClasses(s.name, s.elements);
+    const elCssParts = s.elements
+      .map((el, i) => {
+        const cls = elementClasses[i].cls;
+        const decl = elCss(el.type, el.props);
+        return decl ? `.${cls} {\n  ${decl.replace(/\n/g, "\n  ")}\n}` : null;
+      })
+      .filter(Boolean)
+      .join("\n\n");
+
+    let css = `.${s.name} {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -456,16 +445,23 @@ ${body}
     if (s.width) css += `  width: ${s.width};\n`;
     if (s.height) css += `  min-height: ${s.height};\n`;
     css += `}`;
+    if (elCssParts) css += `\n\n${elCssParts}`;
     return css;
   }
 
   const jsxCode = generateJsx();
   const cssCode = generateCss();
 
+  const elementClasses = assignClasses(state.name, state.elements);
   const cardChildren = state.elements.length
-    ? state.elements.map((el) => (
-        <Fragment key={el.id}>{renderElement(el.type, el.props)}</Fragment>
-      ))
+    ? state.elements.map((el) => {
+        const cls = elementClasses.find((c) => c.id === el.id)?.cls;
+        return (
+          <Fragment key={el.id}>
+            {renderElement(el.type, el.props, cls)}
+          </Fragment>
+        );
+      })
     : "Hello World";
 
   return (
@@ -473,6 +469,17 @@ ${body}
       {/* Properties */}
       <section style={styles.propsCol}>
         <h2 style={styles.colTitle}>Properties</h2>
+
+        <div style={styles.propsRow}>
+          <label style={styles.label}>Card Name</label>
+          <input
+            type="text"
+            value={state.name}
+            onChange={(e) => updateProp("name", e.target.value)}
+            style={styles.input}
+            placeholder="e.g. navCard"
+          />
+        </div>
 
         <div style={styles.propsRow}>
           <label style={styles.label}>Theme</label>
@@ -651,10 +658,13 @@ ${body}
       {/* Preview + Code */}
       <section style={styles.rightCol}>
         <div style={styles.bigPreview}>
+          <style>{cssCode}</style>
           <button onClick={clearAll} style={styles.resetBtn}>
             Reset
           </button>
-          <Card {...state}>{cardChildren}</Card>
+          <Card {...state} className={state.name}>
+            {cardChildren}
+          </Card>
         </div>
 
         <button onClick={toggleCode} style={styles.generateBtn}>

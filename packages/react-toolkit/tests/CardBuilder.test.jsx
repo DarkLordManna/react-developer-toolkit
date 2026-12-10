@@ -20,10 +20,10 @@ describe("CardBuilder", () => {
     const user = userEvent.setup();
     render(<CardBuilder />);
     await user.click(screen.getByRole("button", { name: "Generate Code" }));
-    // both code boxes appear, each carrying the shared my-card class
+    // both code boxes appear, each carrying the shared navCard class
     expect(screen.getByText("jsx code file")).toBeTruthy();
     expect(screen.getByText("css code file")).toBeTruthy();
-    expect(screen.getAllByText(/my-card/).length).toBe(2);
+    expect(screen.getAllByText(/navCard/).length).toBe(2);
   });
 
   it("adds and removes an element from the card", async () => {
