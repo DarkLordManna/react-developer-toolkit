@@ -1,13 +1,9 @@
 import { useState, useCallback } from "react";
-import {
-  cardThemes,
-  cardBorders,
-  cardShadows,
-} from "./elements.js";
+import { cardShadows } from "./elements.js";
 
-function Card({ theme, border, shadow, padding, fontSize, children }) {
+function Card({ theme, border, shadow, padding, fontSize, width, height, bgColor, shadowColor, children }) {
   const style = {
-    background: theme === "glass" ? "rgba(255, 255, 255, 0.1)" : "#fff",
+    background: theme === "glass" ? "rgba(255, 255, 255, 0.1)" : bgColor,
     color: theme === "glass" ? "#e6edf3" : "#1a1a1a",
     backdropFilter: theme === "glass" ? "blur(10px)" : undefined,
     border:
@@ -17,9 +13,12 @@ function Card({ theme, border, shadow, padding, fontSize, children }) {
         ? "1px dashed #888"
         : "1px solid #e0e0e0",
     boxShadow: shadow,
+    boxShadowColor: shadowColor,
     borderRadius: "8px",
     ...(padding && { padding }),
     fontFamily: "system-ui, sans-serif",
+    ...(width && { width }),
+    ...(height && { minHeight: height }),
   };
 
   return (
@@ -31,10 +30,26 @@ function Card({ theme, border, shadow, padding, fontSize, children }) {
 
 const defaultState = {
   theme: "solid",
+  bgColor: "#fff",
+  shadowColor: "rgba(0,0,0,0.1)",
   border: "solid",
-  shadow: cardShadows.md,
+  shadow: "0 4px 6px rgba(0,0,0,0.1)",
   padding: "16px",
   fontSize: "14px",
+  width: "",
+  height: "",
+  showCode: false,
+};
+
+const cardThemes = {
+  solid: { bgColor: "#fff", color: "#1a1a1a", description: "Solid background" },
+  glass: { bgColor: "rgba(255, 255, 255, 0.1)", color: "#e6edf3", description: "Glassmorphism" },
+};
+
+const cardBorders = {
+  solid: { description: "Solid" },
+  dashed: { description: "Dashed" },
+  none: { description: "None" },
 };
 
 export default function CardBuilder() {
@@ -46,6 +61,10 @@ export default function CardBuilder() {
   }, []);
 
   const clearAll = () => setState(defaultState);
+
+  const toggleCode = () => {
+    setState((s) => ({ ...s, showCode: !s.showCode }));
+  };
 
   const copyToClipboard = async (text) => {
     try {
@@ -68,15 +87,21 @@ export default function CardBuilder() {
 
   function generateJsx() {
     const paddingVal = state.padding ? `padding: ${state.padding};` : "";
+    const widthVal = state.width ? `width: ${state.width};` : "";
+    const heightVal = state.height ? `minHeight: ${state.height};` : "";
+
+    const shadowColorVal = state.shadowColor || "rgba(0,0,0,0.1)";
 
     const styleLines = [
-      `      background: ${state.theme === "glass" ? "rgba(255, 255, 255, 0.1)" : "#fff"},`,
-      `      color: ${state.theme === "glass" ? "#e6edf3" : "#1a1a1a"},`,
-      `      backdropFilter: ${state.theme === "glass" ? "blur(10px)" : "undefined"},`,
+      `      background: ${state.bgColor},`,
+      `      color: ${state.color || "#1a1a1a"},`,
+      `      backdropFilter: ${state.bgColor.includes("rgba") ? '"blur(10px)"' : "undefined"},`,
       `      border: ${state.border === "none" ? "none" : state.border === "dashed" ? '"1px dashed #888"' : '"1px solid #e0e0e0"'},`,
-      `      boxShadow: ${state.shadow},`,
+      `      boxShadow: "0 4px 6px ${shadowColorVal}",`,
       `      borderRadius: "8px",`,
       `      ...(${paddingVal ? `${paddingVal}` : ""})`,
+      `      ...(${widthVal ? `${widthVal}` : ""})`,
+      `      ...(${heightVal ? `${heightVal}` : ""})`,
       `      fontFamily: "system-ui, sans-serif",`,
     ];
 
@@ -84,7 +109,7 @@ export default function CardBuilder() {
 
     return `import React from "react";
 
-export default function Card() {
+export default function Card({ children }) {
   return (
     <div style={{
 ${styleStr}
@@ -96,16 +121,20 @@ ${styleStr}
   }
 
   function generateCss() {
+    const shadowColor = state.shadowColor || "rgba(0,0,0,0.1)";
     return `.card {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: ${state.bgColor};
   color: #1a1a1a;
   border-radius: 8px;
-  box-shadow: ${state.shadow};
+  box-shadow: 0 4px 6px ${shadowColor};
   font-family: system-ui, sans-serif;
+  padding: ${state.padding || "16px"};
+  width: ${state.width || "auto"};
+  min-height: ${state.height || "auto"};
 }`;
   }
 
@@ -114,7 +143,7 @@ ${styleStr}
 
   return (
     <div style={styles.shell}>
-      {/* Left Sidebar: Component list with preview */}
+      {/* Left Sidebar: Preview only */}
       <aside style={styles.sidebar}>
         <h2 style={styles.sidebarTitle}>Card Preview</h2>
         <div style={styles.previewCard}>
@@ -122,9 +151,9 @@ ${styleStr}
         </div>
       </aside>
 
-      {/* Right Main: Top Props, Mid Preview, Bottom Code */}
+      {/* Right Main: Props + Code (hidden by default) */}
       <div style={styles.main}>
-        {/* Top: Properties Panel */}
+        {/* Properties Panel */}
         <section style={styles.propsPanel}>
           <div style={styles.propsHeader}>
             <h3 style={styles.propsTitle}>Properties</h3>
@@ -142,7 +171,10 @@ ${styleStr}
                     type="radio"
                     name="theme"
                     checked={state.theme === k}
-                    onChange={() => updateProp("theme", k)}
+                    onChange={() => {
+                      updateProp("theme", k);
+                      updateProp("bgColor", v.bgColor);
+                    }}
                   />
                   <span style={{ marginLeft: 4 }}>{v.description}</span>
                 </label>
@@ -151,13 +183,53 @@ ${styleStr}
           </div>
 
           <div style={styles.propsSection}>
+            <label style={styles.label}>Background Color</label>
+            <input
+              type="text"
+              value={state.bgColor || ""}
+              onChange={(e) => updateProp("bgColor", e.target.value)}
+              style={styles.input}
+              placeholder="e.g. #fff or rgba(255,255,255,0.1)"
+            />
+          </div>
+
+          <div style={styles.propsSection}>
+            <label style={styles.label}>Shadow Color</label>
+            <input
+              type="text"
+              value={state.shadowColor || ""}
+              onChange={(e) => updateProp("shadowColor", e.target.value)}
+              style={styles.input}
+              placeholder="e.g. rgba(0,0,0,0.1)"
+            />
+          </div>
+
+          <div style={styles.propsSection}>
+            <label style={styles.label}>Width</label>
+            <input
+              type="text"
+              value={state.width || ""}
+              onChange={(e) => updateProp("width", e.target.value)}
+              style={styles.input}
+              placeholder="e.g. 200px or 50%"
+            />
+          </div>
+
+          <div style={styles.propsSection}>
+            <label style={styles.label}>Height</label>
+            <input
+              type="text"
+              value={state.height || ""}
+              onChange={(e) => updateProp("height", e.target.value)}
+              style={styles.input}
+              placeholder="e.g. 100px or auto"
+            />
+          </div>
+
+          <div style={styles.propsSection}>
             <label style={styles.label}>Border</label>
             <div style={styles.options}>
-              {Object.entries({
-                solid: { description: "Solid" },
-                dashed: { description: "Dashed" },
-                none: { description: "None" },
-              }).map(([k, v]) => (
+              {Object.entries(cardBorders).map(([k, v]) => (
                 <label key={k} style={styles.option}>
                   <input
                     type="radio"
@@ -209,46 +281,44 @@ ${styleStr}
               placeholder="e.g. 14px"
             />
           </div>
+
+          <button onClick={toggleCode} style={styles.generateBtn}>
+            {state.showCode ? "hide code" : "generate code"}
+          </button>
         </section>
 
-        {/* Mid: Live Preview */}
-        <section style={styles.livePreviewSection}>
-          <h3 style={styles.previewTitle}>Live Preview</h3>
-          <div style={styles.livePreview}>
-            <Card {...state} />
-          </div>
-        </section>
+        {/* Code Export - hidden by default, only shown when button pressed */}
+        {state.showCode && (
+          <section style={styles.codeSection}>
+            <div style={styles.codeHeader}>
+              <code style={styles.codeFile}>CardBuilder.jsx</code>
+              <button
+                onClick={() => copyToClipboard(jsxCode)}
+                style={styles.copyBtn}
+              >
+                {copied ? "copied ✓" : "copy"}
+              </button>
+            </div>
+            <pre style={styles.codePre}>
+              <code>{jsxCode}</code>
+            </pre>
 
-        {/* Bottom: Code Export */}
-        <section style={styles.codeSection}>
-          <div style={styles.codeHeader}>
-            <code style={styles.codeFile}>CardBuilder.jsx</code>
-            <button
-              onClick={() => copyToClipboard(jsxCode)}
-              style={styles.copyBtn}
-            >
-              {copied ? "copied ✓" : "copy"}
-            </button>
-          </div>
-          <pre style={styles.codePre}>
-            <code>{jsxCode}</code>
-          </pre>
+            <div style={styles.divider} />
 
-          <div style={styles.divider} />
-
-          <div style={styles.codeHeader}>
-            <code style={styles.codeFile}>CardBuilder.css</code>
-            <button
-              onClick={() => copyToClipboard(cssCode)}
-              style={styles.copyBtn}
-            >
-              {copied ? "copied ✓" : "copy"}
-            </button>
-          </div>
-          <pre style={styles.codePre}>
-            <code>{cssCode}</code>
-          </pre>
-        </section>
+            <div style={styles.codeHeader}>
+              <code style={styles.codeFile}>CardBuilder.css</code>
+              <button
+                onClick={() => copyToClipboard(cssCode)}
+                style={styles.copyBtn}
+              >
+                {copied ? "copied ✓" : "copy"}
+              </button>
+            </div>
+            <pre style={styles.codePre}>
+              <code>{cssCode}</code>
+            </pre>
+          </section>
+        )}
       </div>
     </div>
   );
@@ -320,6 +390,17 @@ const styles = {
     backgroundColor: "#fff",
     cursor: "pointer",
   },
+  generateBtn: {
+    background: "#6366f1",
+    color: "#fff",
+    border: "none",
+    borderRadius: 6,
+    padding: "8px 16px",
+    fontSize: 14,
+    cursor: "pointer",
+    fontFamily: "inherit",
+    marginTop: 8,
+  },
   input: {
     width: "100%",
     padding: "8px 12px",
@@ -327,21 +408,6 @@ const styles = {
     border: "1px solid #ccc",
     fontSize: 14,
     fontFamily: "inherit",
-  },
-  livePreviewSection: {
-    flex: 1,
-    padding: 16,
-    overflow: "auto",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: 12,
-  },
-  previewTitle: { margin: 0, fontSize: 16, fontWeight: 600 },
-  livePreview: {
-    width: "100%",
-    display: "flex",
-    justifyContent: "center",
   },
   codeSection: { padding: 16, borderTop: "1px solid #ddd", overflow: "auto" },
   codeHeader: {
@@ -368,6 +434,9 @@ const styles = {
     backgroundColor: "#0d1117",
     borderRadius: 8,
     border: "1px solid #30363d",
+    color: "#e6edf3",
+    fontSize: 13,
+    lineHeight: 1.5,
   },
   divider: { height: 1, backgroundColor: "#30363d", margin: "8px 0" },
 };
