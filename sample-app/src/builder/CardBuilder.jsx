@@ -1,6 +1,5 @@
 import { useState, useCallback } from "react";
 import {
-  availableComponents,
   cardThemes,
   cardBorders,
   cardShadows,
@@ -31,7 +30,6 @@ function Card({ theme, border, shadow, padding, fontSize, children }) {
 }
 
 const defaultState = {
-  component: "card",
   theme: "solid",
   border: "solid",
   shadow: cardShadows.md,
@@ -49,7 +47,7 @@ export default function CardBuilder() {
 
   const clearAll = () => setState(defaultState);
 
-  const copyToClipboard = async (text, label) => {
+  const copyToClipboard = async (text) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -70,7 +68,6 @@ export default function CardBuilder() {
 
   function generateJsx() {
     const paddingVal = state.padding ? `padding: ${state.padding};` : "";
-    const fontSizeVal = state.fontSize ? `fontSize: ${state.fontSize};` : "";
 
     const styleLines = [
       `      background: ${state.theme === "glass" ? "rgba(255, 255, 255, 0.1)" : "#fff"},`,
@@ -116,37 +113,18 @@ ${styleStr}
   const cssCode = generateCss();
 
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
-      {/* Sidebar: Search + Component List */}
+    <div style={styles.shell}>
+      {/* Left Sidebar: Component list with preview */}
       <aside style={styles.sidebar}>
-        <div style={styles.searchWrap}>
-          <input
-            type="text"
-            placeholder="Search components..."
-            style={styles.search}
-            value={state.search || ""}
-            onChange={(e) => updateProp("search", e.target.value)}
-          />
-        </div>
-        <div style={styles.list}>
-          {Object.entries(availableComponents).map(([key, comp]) => (
-            <button
-              key={key}
-              onClick={() => updateProp("component", key)}
-              style={{
-                ...styles.listBtn,
-                ...(state.component === key ? styles.listBtnActive : {}),
-              }}
-            >
-              {comp.name}
-            </button>
-          ))}
+        <h2 style={styles.sidebarTitle}>Card Preview</h2>
+        <div style={styles.previewCard}>
+          <Card {...state}>Hello World</Card>
         </div>
       </aside>
 
-      {/* Main: Props + Preview */}
-      <main style={styles.main}>
-        {/* Props Panel */}
+      {/* Right Main: Top Props, Mid Preview, Bottom Code */}
+      <div style={styles.main}>
+        {/* Top: Properties Panel */}
         <section style={styles.propsPanel}>
           <div style={styles.propsHeader}>
             <h3 style={styles.propsTitle}>Properties</h3>
@@ -175,7 +153,11 @@ ${styleStr}
           <div style={styles.propsSection}>
             <label style={styles.label}>Border</label>
             <div style={styles.options}>
-              {Object.entries(cardBorders).map(([k, v]) => (
+              {Object.entries({
+                solid: { description: "Solid" },
+                dashed: { description: "Dashed" },
+                none: { description: "None" },
+              }).map(([k, v]) => (
                 <label key={k} style={styles.option}>
                   <input
                     type="radio"
@@ -229,48 +211,57 @@ ${styleStr}
           </div>
         </section>
 
-        {/* Preview Section */}
-        <section style={styles.previewSection}>
-          <h3 style={styles.previewTitle}>Preview</h3>
-          <div style={styles.preview}>
-            <Card {...state}>Hello World</Card>
+        {/* Mid: Live Preview */}
+        <section style={styles.livePreviewSection}>
+          <h3 style={styles.previewTitle}>Live Preview</h3>
+          <div style={styles.livePreview}>
+            <Card {...state} />
           </div>
         </section>
-      </main>
 
-      {/* Code Export */}
-      <section style={styles.codeSection}>
-        <div style={styles.codeHeader}>
-          <code style={styles.codeFile}>CardBuilder.jsx</code>
-          <button
-            onClick={() => copyToClipboard(jsxCode, "JSX")}
-            style={styles.copyBtn}
-          >
-            {copied ? "copied ✓" : "copy"}
-          </button>
-        </div>
-        <pre style={styles.codePre}>
-          <code>{jsxCode}</code>
-        </pre>
-        <div style={{ height: 1, backgroundColor: "#30363d", margin: "8px 0" }} />
-        <div style={styles.codeHeader}>
-          <code style={styles.codeFile}>CardBuilder.css</code>
-          <button
-            onClick={() => copyToClipboard(cssCode, "CSS")}
-            style={styles.copyBtn}
-          >
-            {copied ? "copied ✓" : "copy"}
-          </button>
-        </div>
-        <pre style={styles.codePre}>
-          <code>{cssCode}</code>
-        </pre>
-      </section>
+        {/* Bottom: Code Export */}
+        <section style={styles.codeSection}>
+          <div style={styles.codeHeader}>
+            <code style={styles.codeFile}>CardBuilder.jsx</code>
+            <button
+              onClick={() => copyToClipboard(jsxCode)}
+              style={styles.copyBtn}
+            >
+              {copied ? "copied ✓" : "copy"}
+            </button>
+          </div>
+          <pre style={styles.codePre}>
+            <code>{jsxCode}</code>
+          </pre>
+
+          <div style={styles.divider} />
+
+          <div style={styles.codeHeader}>
+            <code style={styles.codeFile}>CardBuilder.css</code>
+            <button
+              onClick={() => copyToClipboard(cssCode)}
+              style={styles.copyBtn}
+            >
+              {copied ? "copied ✓" : "copy"}
+            </button>
+          </div>
+          <pre style={styles.codePre}>
+            <code>{cssCode}</code>
+          </pre>
+        </section>
+      </div>
     </div>
   );
 }
 
 const styles = {
+  shell: {
+    display: "flex",
+    height: "100%",
+    width: "100%",
+    fontFamily: "system-ui, sans-serif",
+    minHeight: 0,
+  },
   sidebar: {
     width: 220,
     flexShrink: 0,
@@ -279,37 +270,35 @@ const styles = {
     boxSizing: "border-box",
     overflowY: "auto",
     backgroundColor: "#f6f8fa",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 16,
   },
-  searchWrap: { marginBottom: 16 },
-  search: {
-    width: "100%",
-    padding: "8px 12px",
-    borderRadius: 6,
-    border: "1px solid #ccc",
-    fontSize: 14,
-  },
-  list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 },
-  listBtn: {
-    width: "100%",
-    textAlign: "left",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: "#ccc",
-    background: "#fff",
-    borderRadius: 8,
-    padding: "10px 12px",
-    fontSize: 14,
-    cursor: "pointer",
-    fontFamily: "inherit",
-  },
-  listBtnActive: {
-    background: "#eef2ff",
-    borderColor: "#6366f1",
+  sidebarTitle: {
+    fontSize: 16,
     fontWeight: 600,
+    margin: 0,
+    textAlign: "center",
   },
-  main: { flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" },
-  propsPanel: { padding: 16, borderBottom: "1px solid #ddd" },
-  propsHeader: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
+  previewCard: {
+    width: "100%",
+    display: "flex",
+    justifyContent: "center",
+  },
+  main: {
+    flex: 1,
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+  },
+  propsPanel: { padding: 16 },
+  propsHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
   propsTitle: { margin: 0, fontSize: 16, fontWeight: 600 },
   resetBtn: {
     background: "#f6f8fa",
@@ -322,7 +311,15 @@ const styles = {
   propsSection: { marginBottom: 16 },
   label: { display: "block", marginBottom: 4, fontWeight: 500, fontSize: 13 },
   options: { display: "flex", gap: 8, flexWrap: "wrap" },
-  option: { display: "flex", alignItems: "center", gap: 4, padding: "4px 8px", borderRadius: 4, backgroundColor: "#fff", cursor: "pointer" },
+  option: {
+    display: "flex",
+    alignItems: "center",
+    gap: 4,
+    padding: "4px 8px",
+    borderRadius: 4,
+    backgroundColor: "#fff",
+    cursor: "pointer",
+  },
   input: {
     width: "100%",
     padding: "8px 12px",
@@ -331,9 +328,21 @@ const styles = {
     fontSize: 14,
     fontFamily: "inherit",
   },
-  previewSection: { flex: 1, padding: 16, overflow: "auto" },
-  previewTitle: { margin: "0 0 12px", fontSize: 16 },
-  preview: { display: "flex", justifyContent: "center", alignItems: "center", height: "calc(100vh - 220px - 200px - 200px - 20px)" },
+  livePreviewSection: {
+    flex: 1,
+    padding: 16,
+    overflow: "auto",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 12,
+  },
+  previewTitle: { margin: 0, fontSize: 16, fontWeight: 600 },
+  livePreview: {
+    width: "100%",
+    display: "flex",
+    justifyContent: "center",
+  },
   codeSection: { padding: 16, borderTop: "1px solid #ddd", overflow: "auto" },
   codeHeader: {
     display: "flex",
@@ -360,4 +369,5 @@ const styles = {
     borderRadius: 8,
     border: "1px solid #30363d",
   },
+  divider: { height: 1, backgroundColor: "#30363d", margin: "8px 0" },
 };
