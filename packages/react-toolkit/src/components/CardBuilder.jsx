@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, Fragment } from "react";
 
 const cardShadows = {
   sm: "0 1px 2px rgba(0,0,0,0.05)",
@@ -8,12 +8,8 @@ const cardShadows = {
 };
 
 const cardThemes = {
-  solid: { bgColor: "#fff", color: "#1a1a1a", description: "Solid" },
-  glass: {
-    bgColor: "rgba(255, 255, 255, 0.1)",
-    color: "#e6edf3",
-    description: "Glass",
-  },
+  solid: { description: "Solid" },
+  glass: { description: "Glass" },
 };
 
 const cardBorders = {
@@ -24,11 +20,106 @@ const cardBorders = {
 
 const CARD_CLASS = "my-card";
 
+// registry of content elements addable into the card
+const contentElements = {
+  title: {
+    label: "Title",
+    fields: [
+      { k: "text", d: "Title" },
+      { k: "size", d: "1.4rem" },
+    ],
+  },
+  subtitle: {
+    label: "Subtitle",
+    fields: [
+      { k: "text", d: "Subtitle" },
+      { k: "size", d: "0.9rem" },
+    ],
+  },
+  body: { label: "Body", fields: [{ k: "text", d: "Body text here." }] },
+  button: {
+    label: "Button",
+    fields: [
+      { k: "label", d: "Click me" },
+      { k: "color", d: "#6366f1", type: "color" },
+    ],
+  },
+  image: {
+    label: "Image",
+    fields: [
+      { k: "src", d: "https://picsum.photos/100" },
+      { k: "size", d: "64px" },
+      { k: "shape", d: "square", options: ["square", "circle"] },
+    ],
+  },
+  icon: {
+    label: "Icon",
+    fields: [
+      { k: "name", d: "★" },
+      { k: "color", d: "#6366f1", type: "color" },
+    ],
+  },
+  badge: {
+    label: "Badge",
+    fields: [
+      { k: "text", d: "New" },
+      { k: "color", d: "#238636", type: "color" },
+    ],
+  },
+  divider: { label: "Divider", fields: [] },
+  list: { label: "List", fields: [{ k: "items", d: "first, second, third" }] },
+  link: {
+    label: "Link",
+    fields: [
+      { k: "text", d: "Learn more" },
+      { k: "href", d: "https://example.com" },
+    ],
+  },
+  stat: {
+    label: "Stat",
+    fields: [
+      { k: "value", d: "42" },
+      { k: "label", d: "Users" },
+    ],
+  },
+  rating: {
+    label: "Rating",
+    fields: [
+      { k: "value", d: "4" },
+      { k: "max", d: "5" },
+    ],
+  },
+  progress: {
+    label: "Progress",
+    fields: [
+      { k: "value", d: "60" },
+      { k: "color", d: "#6366f1", type: "color" },
+    ],
+  },
+  footer: { label: "Footer", fields: [{ k: "text", d: "Powered by toolkit" }] },
+  toggle: {
+    label: "Toggle",
+    fields: [
+      { k: "label", d: "Enabled" },
+      { k: "on", d: "true", options: ["true", "false"] },
+    ],
+  },
+};
+
+function defaultsFor(type) {
+  const o = {};
+  contentElements[type].fields.forEach((f) => (o[f.k] = f.d));
+  return o;
+}
+
+function uid() {
+  return Math.random().toString(36).slice(2, 8);
+}
+
 export function Card({
   theme,
   border,
   shadow,
-  shadowColor,
   padding,
   fontSize,
   width,
@@ -37,7 +128,6 @@ export function Card({
   children,
 }) {
   const isGlass = theme === "glass";
-  const cardShadow = shadowColor ? `0 4px 10px ${shadowColor}` : shadow;
   const style = {
     background: isGlass ? "rgba(255, 255, 255, 0.1)" : bgColor,
     color: isGlass ? "#e6edf3" : "#1a1a1a",
@@ -48,7 +138,7 @@ export function Card({
         : border === "dashed"
           ? "1px dashed #888"
           : "1px solid #e0e0e0",
-    boxShadow: cardShadow,
+    boxShadow: shadow,
     borderRadius: "8px",
     ...(padding && { padding }),
     ...(fontSize && { fontSize }),
@@ -60,26 +150,193 @@ export function Card({
   return <div style={style}>{children || "Card content"}</div>;
 }
 
+// live renderer for each element type
+function renderElement(type, p) {
+  switch (type) {
+    case "title":
+      return <h3 style={{ fontSize: p.size, margin: 0 }}>{p.text}</h3>;
+    case "subtitle":
+      return (
+        <p style={{ fontSize: p.size, opacity: 0.7, margin: "4px 0" }}>
+          {p.text}
+        </p>
+      );
+    case "body":
+      return <p style={{ margin: "8px 0" }}>{p.text}</p>;
+    case "button":
+      return (
+        <button
+          style={{
+            background: p.color,
+            color: "#fff",
+            border: "none",
+            borderRadius: 6,
+            padding: "8px 14px",
+            cursor: "pointer",
+          }}
+        >
+          {p.label}
+        </button>
+      );
+    case "image":
+      return (
+        <img
+          src={p.src}
+          alt=""
+          style={{
+            width: p.size,
+            height: p.size,
+            objectFit: "cover",
+            borderRadius: p.shape === "circle" ? "50%" : 8,
+          }}
+        />
+      );
+    case "icon":
+      return (
+        <span style={{ color: p.color, fontSize: "1.4rem" }}>{p.name}</span>
+      );
+    case "badge":
+      return (
+        <span
+          style={{
+            background: p.color,
+            color: "#fff",
+            borderRadius: 999,
+            padding: "2px 8px",
+            fontSize: 12,
+          }}
+        >
+          {p.text}
+        </span>
+      );
+    case "divider":
+      return (
+        <hr
+          style={{
+            border: "none",
+            borderTop: "1px solid rgba(128,128,128,0.4)",
+            margin: "8px 0",
+          }}
+        />
+      );
+    case "list":
+      return (
+        <ul style={{ margin: "8px 0", paddingLeft: 20 }}>
+          {p.items.split(",").map((s, i) => (
+            <li key={i}>{s.trim()}</li>
+          ))}
+        </ul>
+      );
+    case "link":
+      return (
+        <a href={p.href} style={{ color: "#6366f1" }}>
+          {p.text}
+        </a>
+      );
+    case "stat":
+      return (
+        <div style={{ textAlign: "center" }}>
+          <div style={{ fontSize: "1.8rem", fontWeight: 700 }}>{p.value}</div>
+          <div style={{ fontSize: 12, opacity: 0.7 }}>{p.label}</div>
+        </div>
+      );
+    case "rating":
+      return (
+        <div style={{ color: "#f5a623" }}>
+          {"★".repeat(+p.value || 0)}
+          {"☆".repeat(Math.max(0, (+p.max || 0) - (+p.value || 0)))}
+        </div>
+      );
+    case "progress":
+      return (
+        <div
+          style={{
+            width: "100%",
+            height: 8,
+            background: "rgba(0,0,0,0.1)",
+            borderRadius: 999,
+          }}
+        >
+          <div
+            style={{
+              width: `${p.value}%`,
+              height: "100%",
+              background: p.color,
+              borderRadius: 999,
+            }}
+          />
+        </div>
+      );
+    case "footer":
+      return (
+        <p style={{ fontSize: 12, opacity: 0.6, margin: "8px 0" }}>{p.text}</p>
+      );
+    case "toggle":
+      return (
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            cursor: "pointer",
+          }}
+        >
+          <input type="checkbox" checked={p.on === "true"} readOnly />
+          {p.label}
+        </label>
+      );
+    default:
+      return null;
+  }
+}
+
 const defaultState = {
   theme: "solid",
-  bgColor: "#fff",
-  shadowColor: "",
+  bgColor: "#ffffff",
   border: "solid",
   shadow: cardShadows.md,
   padding: "16px",
   fontSize: "14px",
   width: "",
   height: "",
+  elements: [],
   showCode: false,
 };
 
 export default function CardBuilder() {
   const [state, setState] = useState(defaultState);
+  const [selType, setSelType] = useState(Object.keys(contentElements)[0]);
   const [copied, setCopied] = useState(false);
 
   const updateProp = useCallback((key, value) => {
     setState((s) => ({ ...s, [key]: value }));
   }, []);
+
+  const addElement = () => {
+    setState((s) => ({
+      ...s,
+      elements: [
+        ...s.elements,
+        { id: uid(), type: selType, props: defaultsFor(selType) },
+      ],
+    }));
+  };
+
+  const removeElement = (id) => {
+    setState((s) => ({
+      ...s,
+      elements: s.elements.filter((el) => el.id !== id),
+    }));
+  };
+
+  const updateElProp = (id, key, value) => {
+    setState((s) => ({
+      ...s,
+      elements: s.elements.map((el) =>
+        el.id === id ? { ...el, props: { ...el.props, [key]: value } } : el
+      ),
+    }));
+  };
 
   const clearAll = () => setState(defaultState);
   const toggleCode = () => setState((s) => ({ ...s, showCode: !s.showCode }));
@@ -103,11 +360,67 @@ export default function CardBuilder() {
     }
   };
 
+  function elJsx(type, p) {
+    switch (type) {
+      case "title":
+        return `<h3 style={{ fontSize: "${p.size}" }}>{${JSON.stringify(p.text)}}</h3>`;
+      case "subtitle":
+        return `<p style={{ fontSize: "${p.size}", opacity: 0.7, margin: "4px 0" }}>{${JSON.stringify(p.text)}}</p>`;
+      case "body":
+        return `<p style={{ margin: "8px 0" }}>{${JSON.stringify(p.text)}}</p>`;
+      case "button":
+        return `<button style={{ background: "${p.color}", color: "#fff", border: "none", borderRadius: 6, padding: "8px 14px" }}>{${JSON.stringify(
+          p.label
+        )}}</button>`;
+      case "image":
+        return `<img src="${p.src}" alt="" style={{ width: "${p.size}", height: "${p.size}", objectFit: "cover", borderRadius: ${
+          p.shape === "circle" ? '"50%"' : 8
+        } }} />`;
+      case "icon":
+        return `<span style={{ color: "${p.color}", fontSize: "1.4rem" }}>{${JSON.stringify(p.name)}}</span>`;
+      case "badge":
+        return `<span style={{ background: "${p.color}", color: "#fff", borderRadius: 999, padding: "2px 8px", fontSize: 12 }}>{${JSON.stringify(
+          p.text
+        )}}</span>`;
+      case "divider":
+        return `<hr style={{ border: "none", borderTop: "1px solid rgba(128,128,128,0.4)", margin: "8px 0" }} />`;
+      case "list":
+        return `<ul>\n${p.items
+          .split(",")
+          .map((s) => `<li>${s.trim()}</li>`)
+          .join("\n")}\n      </ul>`;
+      case "link":
+        return `<a href="${p.href}">${p.text}</a>`;
+      case "stat":
+        return `<div><div style={{ fontSize: "1.8rem", fontWeight: 700 }}>{${JSON.stringify(
+          p.value
+        )}}</div><div style={{ fontSize: 12, opacity: 0.7 }}>{${JSON.stringify(p.label)}}</div></div>`;
+      case "rating":
+        return `<div style={{ color: "#f5a623" }}>{${JSON.stringify("★".repeat(+p.value || 0))}}</div>`;
+      case "progress":
+        return `<div style={{ width: "100%", height: 8, background: "rgba(0,0,0,0.1)", borderRadius: 999 }}><div style={{ width: "${p.value}%", height: "100%", background: "${p.color}", borderRadius: 999 }} /></div>`;
+      case "footer":
+        return `<p style={{ fontSize: 12, opacity: 0.6, margin: "8px 0" }}>{${JSON.stringify(p.text)}}</p>`;
+      case "toggle":
+        return `<label style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" ${
+          p.on === "true" ? "checked" : ""
+        } />{${JSON.stringify(p.label)}}</label>`;
+      default:
+        return null;
+    }
+  }
+
   function generateJsx() {
+    const inner = state.elements
+      .map((el) => elJsx(el.type, el.props))
+      .filter(Boolean);
+    const body = inner.length
+      ? inner.map((l) => "      " + l).join("\n")
+      : '      {children || "Hello World"}';
     return `export default function Card({ children }) {
   return (
     <div className="${CARD_CLASS}">
-      {children || "Card content"}
+${body}
     </div>
   );
 }`;
@@ -124,7 +437,6 @@ export default function CardBuilder() {
         : s.border === "dashed"
           ? "1px dashed #888"
           : "1px solid #e0e0e0";
-    const shadow = s.shadowColor ? `0 4px 10px ${s.shadowColor}` : s.shadow;
 
     let css = `.${CARD_CLASS} {
   display: flex;
@@ -134,7 +446,7 @@ export default function CardBuilder() {
   background: ${bg};
   color: ${color};
   border: ${border};
-  box-shadow: ${shadow};
+  box-shadow: ${s.shadow};
   border-radius: 8px;
   font-family: system-ui, sans-serif;
 `;
@@ -149,6 +461,12 @@ export default function CardBuilder() {
 
   const jsxCode = generateJsx();
   const cssCode = generateCss();
+
+  const cardChildren = state.elements.length
+    ? state.elements.map((el) => (
+        <Fragment key={el.id}>{renderElement(el.type, el.props)}</Fragment>
+      ))
+    : "Hello World";
 
   return (
     <div style={styles.shell}>
@@ -165,10 +483,7 @@ export default function CardBuilder() {
                   type="radio"
                   name="theme"
                   checked={state.theme === k}
-                  onChange={() => {
-                    updateProp("theme", k);
-                    updateProp("bgColor", v.bgColor);
-                  }}
+                  onChange={() => updateProp("theme", k)}
                 />
                 <span style={{ marginLeft: 4 }}>{v.description}</span>
               </label>
@@ -179,24 +494,80 @@ export default function CardBuilder() {
         <div style={styles.propsRow}>
           <label style={styles.label}>Background Color</label>
           <input
-            type="text"
-            value={state.bgColor || ""}
+            type="color"
+            value={state.bgColor}
             onChange={(e) => updateProp("bgColor", e.target.value)}
-            style={styles.input}
-            placeholder="e.g. #fff or rgba(255,255,255,0.1)"
+            style={styles.colorSwatch}
           />
         </div>
 
         <div style={styles.propsRow}>
-          <label style={styles.label}>Shadow Color</label>
-          <input
-            type="text"
-            value={state.shadowColor || ""}
-            onChange={(e) => updateProp("shadowColor", e.target.value)}
-            style={styles.input}
-            placeholder="e.g. rgba(0,0,0,0.1)"
-          />
+          <label style={styles.label}>Add Element</label>
+          <div style={styles.addRow}>
+            <select
+              value={selType}
+              onChange={(e) => setSelType(e.target.value)}
+              style={styles.input}
+            >
+              {Object.entries(contentElements).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+            <button onClick={addElement} style={styles.plusBtn}>
+              +
+            </button>
+          </div>
         </div>
+
+        {state.elements.map((el, i) => (
+          <div key={el.id} style={styles.elBlock}>
+            <div style={styles.elHead}>
+              <span>
+                {contentElements[el.type].label} #{i + 1}
+              </span>
+              <button
+                onClick={() => removeElement(el.id)}
+                style={styles.elRemove}
+              >
+                ×
+              </button>
+            </div>
+            {contentElements[el.type].fields.map((f) => (
+              <div key={f.k} style={styles.propsRow}>
+                <label style={styles.label}>{f.k}</label>
+                {f.type === "color" ? (
+                  <input
+                    type="color"
+                    value={el.props[f.k]}
+                    onChange={(e) => updateElProp(el.id, f.k, e.target.value)}
+                    style={styles.colorSwatch}
+                  />
+                ) : f.options ? (
+                  <select
+                    value={el.props[f.k]}
+                    onChange={(e) => updateElProp(el.id, f.k, e.target.value)}
+                    style={styles.input}
+                  >
+                    {f.options.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={el.props[f.k]}
+                    onChange={(e) => updateElProp(el.id, f.k, e.target.value)}
+                    style={styles.input}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
 
         <div style={styles.propsRow}>
           <label style={styles.label}>Width</label>
@@ -283,7 +654,7 @@ export default function CardBuilder() {
           <button onClick={clearAll} style={styles.resetBtn}>
             Reset
           </button>
-          <Card {...state}>Hello World</Card>
+          <Card {...state}>{cardChildren}</Card>
         </div>
 
         <button onClick={toggleCode} style={styles.generateBtn}>
@@ -382,6 +753,56 @@ const styles = {
     fontFamily: "inherit",
     boxSizing: "border-box",
   },
+  colorSwatch: {
+    width: "100%",
+    height: 34,
+    padding: 2,
+    border: "1px solid #ccc",
+    borderRadius: 6,
+    cursor: "pointer",
+    backgroundColor: "#fff",
+    boxSizing: "border-box",
+  },
+  addRow: {
+    display: "flex",
+    gap: 8,
+    alignItems: "center",
+  },
+  plusBtn: {
+    width: 40,
+    flexShrink: 0,
+    background: "#6366f1",
+    color: "#fff",
+    border: "none",
+    borderRadius: 6,
+    fontSize: 18,
+    cursor: "pointer",
+    fontFamily: "inherit",
+  },
+  elBlock: {
+    border: "1px solid #ddd",
+    borderRadius: 8,
+    padding: 12,
+    display: "flex",
+    flexDirection: "column",
+    gap: 10,
+    backgroundColor: "#fafbfc",
+  },
+  elHead: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    fontWeight: 600,
+    fontSize: 13,
+  },
+  elRemove: {
+    background: "transparent",
+    border: "none",
+    color: "#d1242f",
+    fontSize: 16,
+    cursor: "pointer",
+    lineHeight: 1,
+  },
   rightCol: {
     flex: 1,
     minWidth: 320,
@@ -457,7 +878,7 @@ const styles = {
   codePre: {
     margin: 0,
     padding: 14,
-    maxHeight: 220,
+    maxHeight: 240,
     overflow: "auto",
     backgroundColor: "#0d1117",
     color: "#e6edf3",

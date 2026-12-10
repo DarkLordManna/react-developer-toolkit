@@ -26,6 +26,22 @@ describe("CardBuilder", () => {
     expect(screen.getAllByText(/my-card/).length).toBe(2);
   });
 
+  it("adds and removes an element from the card", async () => {
+    const user = userEvent.setup();
+    const { queryByText } = render(<CardBuilder />);
+    // pick "Button" in the dropdown, then add it with the + button
+    await user.selectOptions(screen.getByRole("combobox"), "button");
+    await user.click(screen.getByRole("button", { name: "+" }));
+    expect(queryByText("Button #1")).toBeTruthy();
+    // generated jsx now carries the button instead of the Hello World fallback
+    await user.click(screen.getByRole("button", { name: "Generate Code" }));
+    expect(screen.getByText(/<button/)).toBeTruthy();
+    // remove it and the default preview returns
+    await user.click(screen.getByRole("button", { name: "×" }));
+    expect(queryByText("Button #1")).toBeNull();
+    expect(screen.getByText("Hello World")).toBeTruthy();
+  });
+
   it("resets properties to defaults", async () => {
     const user = userEvent.setup();
     render(<CardBuilder />);
