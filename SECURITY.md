@@ -8,7 +8,7 @@
 
 Please do **not** report security vulnerabilities through public Issues.
 
-Email: `<maintainer-email>`
+Email: mandeep01042@gmail.com
 
 We aim to respond to security reports within 72 hours.
 
