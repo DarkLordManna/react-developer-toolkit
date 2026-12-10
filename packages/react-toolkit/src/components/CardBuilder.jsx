@@ -1,7 +1,41 @@
 import { useState, useCallback } from "react";
-import { cardShadows } from "./elements.js";
 
-function Card({ theme, border, shadow, shadowColor, padding, fontSize, width, height, bgColor, children }) {
+const cardShadows = {
+  sm: "0 1px 2px rgba(0,0,0,0.05)",
+  md: "0 4px 6px rgba(0,0,0,0.1)",
+  lg: "0 10px 15px rgba(0,0,0,0.1)",
+  xl: "0 20px 25px rgba(0,0,0,0.15)",
+};
+
+const cardThemes = {
+  solid: { bgColor: "#fff", color: "#1a1a1a", description: "Solid" },
+  glass: {
+    bgColor: "rgba(255, 255, 255, 0.1)",
+    color: "#e6edf3",
+    description: "Glass",
+  },
+};
+
+const cardBorders = {
+  solid: { description: "Solid" },
+  dashed: { description: "Dashed" },
+  none: { description: "None" },
+};
+
+const CARD_CLASS = "my-card";
+
+export function Card({
+  theme,
+  border,
+  shadow,
+  shadowColor,
+  padding,
+  fontSize,
+  width,
+  height,
+  bgColor,
+  children,
+}) {
   const isGlass = theme === "glass";
   const cardShadow = shadowColor ? `0 4px 10px ${shadowColor}` : shadow;
   const style = {
@@ -38,19 +72,6 @@ const defaultState = {
   height: "",
   showCode: false,
 };
-
-const cardThemes = {
-  solid: { bgColor: "#fff", color: "#1a1a1a", description: "Solid" },
-  glass: { bgColor: "rgba(255, 255, 255, 0.1)", color: "#e6edf3", description: "Glass" },
-};
-
-const cardBorders = {
-  solid: { description: "Solid" },
-  dashed: { description: "Dashed" },
-  none: { description: "None" },
-};
-
-const CARD_CLASS = "my-card";
 
 export default function CardBuilder() {
   const [state, setState] = useState(defaultState);
@@ -98,7 +119,11 @@ export default function CardBuilder() {
     const bg = isGlass ? "rgba(255, 255, 255, 0.1)" : s.bgColor;
     const color = isGlass ? "#e6edf3" : "#1a1a1a";
     const border =
-      s.border === "none" ? "none" : s.border === "dashed" ? "1px dashed #888" : "1px solid #e0e0e0";
+      s.border === "none"
+        ? "none"
+        : s.border === "dashed"
+          ? "1px dashed #888"
+          : "1px solid #e0e0e0";
     const shadow = s.shadowColor ? `0 4px 10px ${s.shadowColor}` : s.shadow;
 
     let css = `.${CARD_CLASS} {
@@ -127,7 +152,7 @@ export default function CardBuilder() {
 
   return (
     <div style={styles.shell}>
-      {/* B: Properties */}
+      {/* Properties */}
       <section style={styles.propsCol}>
         <h2 style={styles.colTitle}>Properties</h2>
 
@@ -252,7 +277,7 @@ export default function CardBuilder() {
         </div>
       </section>
 
-      {/* C: Preview + Code */}
+      {/* Preview + Code */}
       <section style={styles.rightCol}>
         <div style={styles.bigPreview}>
           <button onClick={clearAll} style={styles.resetBtn}>
@@ -270,7 +295,10 @@ export default function CardBuilder() {
             <div style={styles.codeBlock}>
               <div style={styles.codeHeader}>
                 <span>jsx code file</span>
-                <button onClick={() => copyToClipboard(jsxCode)} style={styles.copyBtn}>
+                <button
+                  onClick={() => copyToClipboard(jsxCode)}
+                  style={styles.copyBtn}
+                >
                   {copied ? "copied ✓" : "Copy"}
                 </button>
               </div>
@@ -280,7 +308,10 @@ export default function CardBuilder() {
             <div style={styles.codeBlock}>
               <div style={styles.codeHeader}>
                 <span>css code file</span>
-                <button onClick={() => copyToClipboard(cssCode)} style={styles.copyBtn}>
+                <button
+                  onClick={() => copyToClipboard(cssCode)}
+                  style={styles.copyBtn}
+                >
                   {copied ? "copied ✓" : "Copy"}
                 </button>
               </div>
@@ -367,7 +398,8 @@ const styles = {
     minHeight: 260,
     borderRadius: 8,
     border: "1px solid #ddd",
-    background: "repeating-conic-gradient(#f0f0f0 0% 25%, #fff 0% 50%) 0 / 24px 24px",
+    background:
+      "repeating-conic-gradient(#f0f0f0 0% 25%, #fff 0% 50%) 0 / 24px 24px",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",

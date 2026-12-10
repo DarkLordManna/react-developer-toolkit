@@ -3,7 +3,7 @@ import UseLocalStorageDemo from "./demos/UseLocalStorageDemo.jsx";
 import UseDebounceDemo from "./demos/UseDebounceDemo.jsx";
 import SafeJsonParseDemo from "./demos/SafeJsonParseDemo.jsx";
 import GroupByDemo from "./demos/GroupByDemo.jsx";
-import CardBuilder from "./builder/CardBuilder.jsx";
+import { CardBuilder } from "@theking_slayer/react-toolkit/components";
 
 const demos = [
   { key: "useLocalStorage", name: "useLocalStorage", ...UseLocalStorageDemo },

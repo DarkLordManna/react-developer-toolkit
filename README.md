@@ -8,9 +8,16 @@ beyond React as a peer dependency.
 
 `@theking_slayer/react-toolkit` (npm, published)
 
-Published and tested to npm as v0.0.1.
+Published and tested to npm as v0.0.2.
 
 ## Features
+
+### Components
+
+- **`Card`** — presentational card styled through props.
+- **`CardBuilder`** — interactive editor for a `Card` (theme, colors,
+  border, shadow, sizing, padding, font size) with live preview and JSX/CSS
+  code generation. Exported from the `components` subpath.
 
 ### Hooks
 
@@ -42,6 +49,7 @@ import { useDebounce, useLocalStorage, safeJsonParse, groupBy } from
 // or use subpath imports to load only what you need:
 import { safeJsonParse, groupBy } from "@theking_slayer/react-toolkit/utils";
 import { useDebounce, useLocalStorage } from "@theking_slayer/react-toolkit/hooks";
+import { Card, CardBuilder } from "@theking_slayer/react-toolkit/components";
 ```
 
 ### useDebounce

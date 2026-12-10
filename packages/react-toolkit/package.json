@@ -1,6 +1,6 @@
 {
   "name": "@theking_slayer/react-toolkit",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "A small, modular, tree-shakeable toolkit of React hooks and JavaScript utilities",
   "author": "DarkLordManna",
   "repository": {
@@ -29,6 +29,9 @@
     },
     "./hooks": {
       "import": "./dist/hooks/index.js"
+    },
+    "./components": {
+      "import": "./dist/components/index.js"
     }
   },
   "scripts": {

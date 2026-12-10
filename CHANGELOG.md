@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.0.2] - 2026-12-10
+
+### Added
+- `components` subpath exporting the `Card` presentational component and the
+  `CardBuilder` editor (theme, colors, border, shadow, sizing, padding, font
+  size + live preview and JSX/CSS code generation)
+
 ## [0.0.1] - 2026-12-09
 
 ### Added
