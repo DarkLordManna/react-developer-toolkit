@@ -1,282 +1,41 @@
-import { useState, useCallback, Fragment } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import {
+  cardShadows,
+  cardThemes,
+  cardBorders,
+  themeStyle,
+  themeDecls,
+} from "./cardThemes.js";
+import {
+  contentElements,
+  defaultsFor,
+  uid,
+  assignClasses,
+  clamp,
+  boxesOverlap,
+  findFreeSpot,
+  posCss,
+  computeResize,
+  snapTo,
+  elCss,
+  renderElement,
+} from "./cardElements.jsx";
+import Card from "./Card.jsx";
+import {
+  saveCard,
+  loadCard,
+  listCards,
+  deleteCard,
+} from "../utils/cardSaver.js";
 
-const cardShadows = {
-  sm: "0 1px 2px rgba(0,0,0,0.05)",
-  md: "0 4px 6px rgba(0,0,0,0.1)",
-  lg: "0 10px 15px rgba(0,0,0,0.1)",
-  xl: "0 20px 25px rgba(0,0,0,0.15)",
-};
-
-const cardThemes = {
-  solid: { description: "Solid" },
-  glass: { description: "Glass" },
-};
-
-const cardBorders = {
-  solid: { description: "Solid" },
-  dashed: { description: "Dashed" },
-  none: { description: "None" },
-};
-
-// registry of content elements addable into the card
-const contentElements = {
-  title: {
-    label: "Title",
-    fields: [
-      { k: "text", d: "Title" },
-      { k: "size", d: "1.4rem" },
-    ],
-  },
-  subtitle: {
-    label: "Subtitle",
-    fields: [
-      { k: "text", d: "Subtitle" },
-      { k: "size", d: "0.9rem" },
-    ],
-  },
-  body: { label: "Body", fields: [{ k: "text", d: "Body text here." }] },
-  button: {
-    label: "Button",
-    fields: [
-      { k: "label", d: "Click me" },
-      { k: "color", d: "#6366f1", type: "color" },
-    ],
-  },
-  image: {
-    label: "Image",
-    fields: [
-      { k: "src", d: "https://picsum.photos/100" },
-      { k: "size", d: "64px" },
-      { k: "shape", d: "square", options: ["square", "circle"] },
-    ],
-  },
-  icon: {
-    label: "Icon",
-    fields: [
-      { k: "name", d: "★" },
-      { k: "color", d: "#6366f1", type: "color" },
-    ],
-  },
-  badge: {
-    label: "Badge",
-    fields: [
-      { k: "text", d: "New" },
-      { k: "color", d: "#238636", type: "color" },
-    ],
-  },
-  divider: { label: "Divider", fields: [] },
-  list: { label: "List", fields: [{ k: "items", d: "first, second, third" }] },
-  link: {
-    label: "Link",
-    fields: [
-      { k: "text", d: "Learn more" },
-      { k: "href", d: "https://example.com" },
-    ],
-  },
-  stat: {
-    label: "Stat",
-    fields: [
-      { k: "value", d: "42" },
-      { k: "label", d: "Users" },
-    ],
-  },
-  rating: {
-    label: "Rating",
-    fields: [
-      { k: "value", d: "4" },
-      { k: "max", d: "5" },
-    ],
-  },
-  progress: {
-    label: "Progress",
-    fields: [
-      { k: "value", d: "60" },
-      { k: "color", d: "#6366f1", type: "color" },
-    ],
-  },
-  footer: { label: "Footer", fields: [{ k: "text", d: "Powered by toolkit" }] },
-  toggle: {
-    label: "Toggle",
-    fields: [
-      { k: "label", d: "Enabled" },
-      { k: "on", d: "true", options: ["true", "false"] },
-    ],
-  },
-};
-
-function defaultsFor(type) {
-  const o = {};
-  contentElements[type].fields.forEach((f) => (o[f.k] = f.d));
-  return o;
-}
-
-function uid() {
-  return Math.random().toString(36).slice(2, 8);
-}
-
-// assign a className to every element: `${name}-${type}`, with a -2/-3/...
-// suffix for duplicate types (first of a type has no suffix)
-function assignClasses(name, elements) {
-  const counts = {};
-  return elements.map((el) => {
-    counts[el.type] = (counts[el.type] || 0) + 1;
-    const n = counts[el.type];
-    const cls = n === 1 ? `${name}-${el.type}` : `${name}-${el.type}-${n}`;
-    return { id: el.id, cls };
-  });
-}
-
-// css declarations for one element type (used for the generated CSS file)
-function elCss(type, p) {
-  switch (type) {
-    case "title":
-      return `font-size: ${p.size};\n  margin: 0;`;
-    case "subtitle":
-      return `font-size: ${p.size};\n  opacity: 0.7;\n  margin: 4px 0;`;
-    case "body":
-      return `margin: 8px 0;`;
-    case "button":
-      return `background: ${p.color};\n  color: #fff;\n  border: none;\n  border-radius: 6px;\n  padding: 8px 14px;\n  cursor: pointer;`;
-    case "image":
-      return `width: ${p.size};\n  height: ${p.size};\n  object-fit: cover;\n  border-radius: ${
-        p.shape === "circle" ? "50%" : 8
-      };`;
-    case "icon":
-      return `color: ${p.color};\n  font-size: 1.4rem;`;
-    case "badge":
-      return `background: ${p.color};\n  color: #fff;\n  border-radius: 999px;\n  padding: 2px 8px;\n  font-size: 12px;`;
-    case "divider":
-      return `border: none;\n  border-top: 1px solid rgba(128, 128, 128, 0.4);\n  margin: 8px 0;`;
-    case "list":
-      return `margin: 8px 0;\n  padding-left: 20px;`;
-    case "link":
-      return `color: #6366f1;`;
-    case "stat":
-      return `text-align: center;`;
-    case "rating":
-      return `color: #f5a623;`;
-    case "progress":
-      return `width: 100%;\n  height: 8px;\n  background: rgba(0, 0, 0, 0.1);\n  border-radius: 999px;`;
-    case "footer":
-      return `font-size: 12px;\n  opacity: 0.6;\n  margin: 8px 0;`;
-    case "toggle":
-      return `display: flex;\n  align-items: center;\n  gap: 6px;\n  cursor: pointer;`;
-    default:
-      return null;
-  }
-}
-
-export function Card({
-  theme,
-  border,
-  shadow,
-  padding,
-  fontSize,
-  width,
-  height,
-  bgColor,
-  className,
-  children,
-}) {
-  const isGlass = theme === "glass";
-  const style = {
-    background: isGlass ? "rgba(255, 255, 255, 0.1)" : bgColor,
-    color: isGlass ? "#e6edf3" : "#1a1a1a",
-    backdropFilter: isGlass ? "blur(10px)" : undefined,
-    border:
-      border === "none"
-        ? "none"
-        : border === "dashed"
-          ? "1px dashed #888"
-          : "1px solid #e0e0e0",
-    boxShadow: shadow,
-    borderRadius: "8px",
-    ...(padding && { padding }),
-    ...(fontSize && { fontSize }),
-    fontFamily: "system-ui, sans-serif",
-    ...(width && { width }),
-    ...(height && { minHeight: height }),
-  };
-
-  return (
-    <div className={className} style={style}>
-      {children || "Card content"}
-    </div>
-  );
-}
-
-// live renderer for each element type (className carries styling; the
-// generated CSS file provides those declarations)
-function renderElement(type, p, cls) {
-  switch (type) {
-    case "title":
-      return <h3 className={cls}>{p.text}</h3>;
-    case "subtitle":
-      return <p className={cls}>{p.text}</p>;
-    case "body":
-      return <p className={cls}>{p.text}</p>;
-    case "button":
-      return <button className={cls}>{p.label}</button>;
-    case "image":
-      return <img className={cls} src={p.src} alt="" />;
-    case "icon":
-      return <span className={cls}>{p.name}</span>;
-    case "badge":
-      return <span className={cls}>{p.text}</span>;
-    case "divider":
-      return <hr className={cls} />;
-    case "list":
-      return (
-        <ul className={cls}>
-          {p.items.split(",").map((s, i) => (
-            <li key={i}>{s.trim()}</li>
-          ))}
-        </ul>
-      );
-    case "link":
-      return (
-        <a className={cls} href={p.href}>
-          {p.text}
-        </a>
-      );
-    case "stat":
-      return (
-        <div className={cls}>
-          <div>{p.value}</div>
-          <div>{p.label}</div>
-        </div>
-      );
-    case "rating":
-      return (
-        <div className={cls}>
-          {"★".repeat(+p.value || 0)}
-          {"☆".repeat(Math.max(0, (+p.max || 0) - (+p.value || 0)))}
-        </div>
-      );
-    case "progress":
-      return (
-        <div className={cls}>
-          <div> </div>
-        </div>
-      );
-    case "footer":
-      return <p className={cls}>{p.text}</p>;
-    case "toggle":
-      return (
-        <label className={cls}>
-          <input type="checkbox" checked={p.on === "true"} readOnly />
-          {p.label}
-        </label>
-      );
-    default:
-      return null;
-  }
-}
+export { snapTo };
+export { Card };
 
 const defaultState = {
   name: "navCard",
   theme: "solid",
   bgColor: "#ffffff",
+  glassTint: "#6366f1",
   border: "solid",
   shadow: cardShadows.md,
   padding: "16px",
@@ -285,25 +44,39 @@ const defaultState = {
   height: "",
   elements: [],
   showCode: false,
+  pinType: false,
 };
 
 export default function CardBuilder() {
   const [state, setState] = useState(defaultState);
   const [selType, setSelType] = useState(Object.keys(contentElements)[0]);
   const [copied, setCopied] = useState(false);
+  const [pinType, setPinType] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+  const [savedList, setSavedList] = useState(() => listCards());
+
+  // drag / resize state
+  const [drag, setDrag] = useState(null); // { id, mode, startX, startY, origPos }
+  const previewRef = useRef(null);
 
   const updateProp = useCallback((key, value) => {
     setState((s) => ({ ...s, [key]: value }));
   }, []);
 
   const addElement = () => {
-    setState((s) => ({
-      ...s,
-      elements: [
-        ...s.elements,
-        { id: uid(), type: selType, props: defaultsFor(selType) },
-      ],
-    }));
+    const id = uid();
+    setState((s) => {
+      const pos = findFreeSpot(selType, s.elements);
+      return {
+        ...s,
+        elements: [
+          ...s.elements,
+          { id, type: selType, props: defaultsFor(selType), pos },
+        ],
+      };
+    });
+    setSelectedId(id);
+    if (!pinType) setSelType(Object.keys(contentElements)[0]);
   };
 
   const removeElement = (id) => {
@@ -311,6 +84,7 @@ export default function CardBuilder() {
       ...s,
       elements: s.elements.filter((el) => el.id !== id),
     }));
+    setSelectedId((cur) => (cur === id ? null : cur));
   };
 
   const updateElProp = (id, key, value) => {
@@ -322,8 +96,132 @@ export default function CardBuilder() {
     }));
   };
 
-  const clearAll = () => setState(defaultState);
+  const clearAll = () => {
+    setState(defaultState);
+    setSelType(Object.keys(contentElements)[0]);
+    setPinType(false);
+    setSelectedId(null);
+  };
+
   const toggleCode = () => setState((s) => ({ ...s, showCode: !s.showCode }));
+
+  const handleSave = () => {
+    saveCard(state);
+    setSavedList(listCards());
+    setSelectedId(null);
+  };
+
+  const handleLoad = (name) => {
+    const loaded = loadCard(name);
+    if (!loaded) return;
+    // keep the ids the loader assigned; clear selection state
+    setState({ ...defaultState, ...loaded, showCode: false });
+    setSelType(Object.keys(contentElements)[0]);
+    setPinType(false);
+    setSelectedId(null);
+  };
+
+  const handleDeleteCard = (name) => {
+    deleteCard(name);
+    setSavedList(listCards());
+  };
+
+  // ── drag / resize handlers ─────────────────────────────────────────
+  const onElementMouseDown = (e, el) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const cardEl = previewRef.current;
+    if (!cardEl) return;
+    setSelectedId(el.id);
+    setDrag({
+      id: el.id,
+      mode: "move",
+      startX: e.clientX,
+      startY: e.clientY,
+      origPos: { ...el.pos },
+      cardEl,
+    });
+  };
+
+  const onHandleMouseDown = (e, el, handle) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const cardEl = previewRef.current;
+    if (!cardEl) return;
+    setSelectedId(el.id);
+    setDrag({
+      id: el.id,
+      mode: handle,
+      startX: e.clientX,
+      startY: e.clientY,
+      origPos: { ...el.pos },
+      cardEl,
+    });
+  };
+
+  useEffect(() => {
+    if (!drag) return;
+    const onMove = (e) => {
+      const card = drag.cardEl;
+      const r = card.getBoundingClientRect();
+      if (r.width === 0) return;
+      const dxPct = ((e.clientX - drag.startX) / r.width) * 100;
+      const dyPct = ((e.clientY - drag.startY) / r.height) * 100;
+
+      setState((s) => ({
+        ...s,
+        elements: s.elements.map((el) => {
+          if (el.id !== drag.id) return el;
+          let pos;
+          if (drag.mode === "move") {
+            const nx = clamp(drag.origPos.x + dxPct, 0, 100 - drag.origPos.w);
+            const ny = clamp(drag.origPos.y + dyPct, 0, 100 - drag.origPos.h);
+            pos = {
+              ...el.pos,
+              // snap to the card's 0/50/100% guides
+              x: snapTo(nx) ?? +nx.toFixed(1),
+              y: snapTo(ny) ?? +ny.toFixed(1),
+            };
+          } else {
+            pos = computeResize(drag.origPos, drag.mode, dxPct, dyPct);
+            // snap the dragged edge to the card's 0/50/100% guides
+            const h = drag.mode;
+            if (h.includes("w") && h !== "e") {
+              const s = snapTo(pos.x);
+              if (s !== null && pos.w - s + pos.x >= 5)
+                pos = { ...pos, x: s, w: +(pos.w - s + pos.x).toFixed(1) };
+            }
+            if (h.includes("e") && h !== "w") {
+              const s = snapTo(pos.x + pos.w);
+              if (s !== null && s - pos.x >= 5)
+                pos = { ...pos, w: +(s - pos.x).toFixed(1) };
+            }
+            if (h.includes("n") && h !== "s") {
+              const s = snapTo(pos.y);
+              if (s !== null && pos.h - s + pos.y >= 5)
+                pos = { ...pos, y: s, h: +(pos.h - s + pos.y).toFixed(1) };
+            }
+            if (h.includes("s") && h !== "n") {
+              const s = snapTo(pos.y + pos.h);
+              if (s !== null && s - pos.y >= 5)
+                pos = { ...pos, h: +(s - pos.y).toFixed(1) };
+            }
+          }
+          // collision check — revert if overlapping
+          const others = s.elements.filter((o) => o.id !== el.id);
+          if (others.some((o) => boxesOverlap(pos, o.pos))) return el;
+          return { ...el, pos };
+        }),
+      }));
+    };
+    const onUp = () => setDrag(null);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [drag]);
 
   const copyToClipboard = async (text) => {
     try {
@@ -347,19 +245,19 @@ export default function CardBuilder() {
   function elJsx(type, p, cls) {
     switch (type) {
       case "title":
-        return `<h3 className="${cls}">${JSON.stringify(p.text)}</h3>`;
+        return `<h3 className="${cls}">${p.text}</h3>`;
       case "subtitle":
-        return `<p className="${cls}">${JSON.stringify(p.text)}</p>`;
+        return `<p className="${cls}">${p.text}</p>`;
       case "body":
-        return `<p className="${cls}">${JSON.stringify(p.text)}</p>`;
+        return `<p className="${cls}">${p.text}</p>`;
       case "button":
-        return `<button className="${cls}">${JSON.stringify(p.label)}</button>`;
+        return `<button className="${cls}">${p.label}</button>`;
       case "image":
         return `<img className="${cls}" src="${p.src}" alt="" />`;
       case "icon":
-        return `<span className="${cls}">${JSON.stringify(p.name)}</span>`;
+        return `<span className="${cls}">${p.name}</span>`;
       case "badge":
-        return `<span className="${cls}">${JSON.stringify(p.text)}</span>`;
+        return `<span className="${cls}">${p.text}</span>`;
       case "divider":
         return `<hr className="${cls}" />`;
       case "list":
@@ -370,17 +268,17 @@ export default function CardBuilder() {
       case "link":
         return `<a className="${cls}" href="${p.href}">${p.text}</a>`;
       case "stat":
-        return `<div className="${cls}"><div>${JSON.stringify(p.value)}</div><div>${JSON.stringify(p.label)}</div></div>`;
+        return `<div className="${cls}"><div>${p.value}</div><div>${p.label}</div></div>`;
       case "rating":
-        return `<div className="${cls}">${JSON.stringify("★".repeat(+p.value || 0))}</div>`;
+        return `<div className="${cls}">${"★".repeat(+p.value || 0)}</div>`;
       case "progress":
         return `<div className="${cls}"><div></div></div>`;
       case "footer":
-        return `<p className="${cls}">${JSON.stringify(p.text)}</p>`;
+        return `<p className="${cls}">${p.text}</p>`;
       case "toggle":
         return `<label className="${cls}"><input type="checkbox" ${
           p.on === "true" ? "checked" : ""
-        } />${JSON.stringify(p.label)}</label>`;
+        } />${p.label}</label>`;
       default:
         return null;
     }
@@ -407,39 +305,33 @@ ${body}
 
   function generateCss() {
     const s = state;
-    const isGlass = s.theme === "glass";
-    const bg = isGlass ? "rgba(255, 255, 255, 0.1)" : s.bgColor;
-    const color = isGlass ? "#e6edf3" : "#1a1a1a";
-    const border =
-      s.border === "none"
-        ? "none"
-        : s.border === "dashed"
-          ? "1px dashed #888"
-          : "1px solid #e0e0e0";
+    const surface = themeStyle(s.theme, {
+      bgColor: s.bgColor,
+      border: s.border,
+      shadow: s.shadow,
+      glassTint: s.glassTint,
+    });
 
     const elementClasses = assignClasses(s.name, s.elements);
     const elCssParts = s.elements
       .map((el, i) => {
         const cls = elementClasses[i].cls;
         const decl = elCss(el.type, el.props);
-        return decl ? `.${cls} {\n  ${decl.replace(/\n/g, "\n  ")}\n}` : null;
+        const pcss = posCss(el.pos);
+        const lines = [pcss, decl ? decl.replace(/\n/g, "\n  ") : ""]
+          .filter(Boolean)
+          .join("\n  ");
+        return `.${cls} {\n  ${lines}\n}`;
       })
-      .filter(Boolean)
       .join("\n\n");
 
     let css = `.${s.name} {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: ${bg};
-  color: ${color};
-  border: ${border};
-  box-shadow: ${s.shadow};
-  border-radius: 8px;
+  position: relative;
+  width: 300px;
+  min-height: 300px;
+${themeDecls(surface)}
   font-family: system-ui, sans-serif;
 `;
-    if (isGlass) css += `  backdrop-filter: blur(10px);\n`;
     if (s.padding) css += `  padding: ${s.padding};\n`;
     if (s.fontSize) css += `  font-size: ${s.fontSize};\n`;
     if (s.width) css += `  width: ${s.width};\n`;
@@ -449,17 +341,119 @@ ${body}
     return css;
   }
 
+  // card-level snap guides (left/right/center) shown while an element is
+  // selected, so moves and resizes stick to 0/50/100%
+  const snapGuides =
+    selectedId != null ? (
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          pointerEvents: "none",
+          zIndex: 1,
+        }}
+      >
+        {[0, 50, 100].map((t) => (
+          <div
+            key={`v${t}`}
+            style={{
+              position: "absolute",
+              left: `${t}%`,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              background: "rgba(99, 102, 241, 0.4)",
+            }}
+          />
+        ))}
+        {[0, 50, 100].map((t) => (
+          <div
+            key={`h${t}`}
+            style={{
+              position: "absolute",
+              top: `${t}%`,
+              left: 0,
+              right: 0,
+              height: 1,
+              background: "rgba(99, 102, 241, 0.4)",
+            }}
+          />
+        ))}
+      </div>
+    ) : null;
+
   const jsxCode = generateJsx();
   const cssCode = generateCss();
 
   const elementClasses = assignClasses(state.name, state.elements);
+  // preview-only: in the preview the element sits inside its (positioned)
+  // wrapper, but the generated CSS gives each element position:absolute +
+  // % left/top, which would resolve against the wrapper and drift away from
+  // the box. Neutralize them and fill the wrapper: the wrapper owns the box.
+  const previewOverride = state.elements
+    .map((el, i) => {
+      const fill =
+        el.type === "divider" ? "" : "\n  width: 100%;\n  height: 100%;";
+      return `.${elementClasses[i].cls} {\n  position: static;\n  left: auto;\n  top: auto;${fill}\n}`;
+    })
+    .join("\n");
+
   const cardChildren = state.elements.length
     ? state.elements.map((el) => {
         const cls = elementClasses.find((c) => c.id === el.id)?.cls;
+        const p = el.pos;
+        const selected = el.id === selectedId;
         return (
-          <Fragment key={el.id}>
+          <div
+            key={el.id}
+            onMouseDown={(e) => onElementMouseDown(e, el)}
+            style={{
+              position: "absolute",
+              left: `${p.x}%`,
+              top: `${p.y}%`,
+              width: `${p.w}%`,
+              height: `${p.h}%`,
+              cursor: "move",
+              userSelect: "none",
+              outline: selected ? "1px dashed #6366f1" : "none",
+            }}
+          >
             {renderElement(el.type, el.props, cls)}
-          </Fragment>
+            {/* resize handles */}
+            {selected &&
+              ["nw", "n", "ne", "w", "e", "sw", "s", "se"].map((h) => (
+                <div
+                  key={h}
+                  onMouseDown={(e) => onHandleMouseDown(e, el, h)}
+                  style={{
+                    position: "absolute",
+                    ...(h.includes("n") ? { top: -4 } : {}),
+                    ...(h.includes("s") ? { bottom: -4 } : {}),
+                    ...(h.includes("w") ? { left: -4 } : {}),
+                    ...(h.includes("e") ? { right: -4 } : {}),
+                    ...(h === "n" || h === "s"
+                      ? { left: "50%", transform: "translateX(-50%)" }
+                      : {}),
+                    ...(h === "w" || h === "e"
+                      ? { top: "50%", transform: "translateY(-50%)" }
+                      : {}),
+                    width: 8,
+                    height: 8,
+                    background: "#6366f1",
+                    borderRadius: 2,
+                    cursor:
+                      h === "nw" || h === "se"
+                        ? "nwse-resize"
+                        : h === "ne" || h === "sw"
+                          ? "nesw-resize"
+                          : h === "n" || h === "s"
+                            ? "ns-resize"
+                            : "ew-resize",
+                    zIndex: 2,
+                  }}
+                />
+              ))}
+          </div>
         );
       })
     : "Hello World";
@@ -508,6 +502,18 @@ ${body}
           />
         </div>
 
+        {state.theme === "glass" && (
+          <div style={styles.propsRow}>
+            <label style={styles.label}>Glass Tint</label>
+            <input
+              type="color"
+              value={state.glassTint}
+              onChange={(e) => updateProp("glassTint", e.target.value)}
+              style={styles.colorSwatch}
+            />
+          </div>
+        )}
+
         <div style={styles.propsRow}>
           <label style={styles.label}>Add Element</label>
           <div style={styles.addRow}>
@@ -525,11 +531,33 @@ ${body}
             <button onClick={addElement} style={styles.plusBtn}>
               +
             </button>
+            <button
+              onClick={() => setPinType((v) => !v)}
+              style={{
+                ...styles.pinBtn,
+                background: pinType ? "#6366f1" : "#fff",
+                color: pinType ? "#fff" : "#666",
+              }}
+              title={pinType ? "Unpin type" : "Pin type"}
+            >
+              📌
+            </button>
           </div>
         </div>
 
         {state.elements.map((el, i) => (
-          <div key={el.id} style={styles.elBlock}>
+          <div
+            key={el.id}
+            onClick={() => setSelectedId(el.id)}
+            style={{
+              ...styles.elBlock,
+              cursor: "pointer",
+              border:
+                el.id === selectedId
+                  ? "1px solid #6366f1"
+                  : styles.elBlock.border,
+            }}
+          >
             <div style={styles.elHead}>
               <span>
                 {contentElements[el.type].label} #{i + 1}
@@ -653,17 +681,47 @@ ${body}
             placeholder="e.g. 14px"
           />
         </div>
+
+        <div style={styles.propsRow}>
+          <label style={styles.label}>Saved Cards</label>
+          <button onClick={handleSave} style={styles.saveBtn}>
+            Save “{state.name}”
+          </button>
+          {savedList.length === 0 && (
+            <span style={styles.savedEmpty}>none saved yet</span>
+          )}
+          {savedList.map((c) => (
+            <div key={c.name} style={styles.savedRow}>
+              <span style={styles.savedName} title={c.name}>
+                {c.name}
+              </span>
+              <button
+                onClick={() => handleLoad(c.name)}
+                style={styles.smallBtn}
+              >
+                Load
+              </button>
+              <button
+                onClick={() => handleDeleteCard(c.name)}
+                style={styles.elRemove}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Preview + Code */}
       <section style={styles.rightCol}>
         <div style={styles.bigPreview}>
-          <style>{cssCode}</style>
+          <style>{cssCode + "\n" + previewOverride}</style>
           <button onClick={clearAll} style={styles.resetBtn}>
             Reset
           </button>
-          <Card {...state} className={state.name}>
+          <Card {...state} relative className={state.name} ref={previewRef}>
             {cardChildren}
+            {snapGuides}
           </Card>
         </div>
 
@@ -789,6 +847,18 @@ const styles = {
     cursor: "pointer",
     fontFamily: "inherit",
   },
+  pinBtn: {
+    width: 34,
+    flexShrink: 0,
+    border: "1px solid #ccc",
+    borderRadius: 6,
+    cursor: "pointer",
+    fontSize: 14,
+    fontFamily: "inherit",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   elBlock: {
     border: "1px solid #ddd",
     borderRadius: 8,
@@ -826,7 +896,7 @@ const styles = {
   },
   bigPreview: {
     position: "relative",
-    minHeight: 260,
+    minHeight: 380,
     borderRadius: 8,
     border: "1px solid #ddd",
     background:
@@ -894,5 +964,41 @@ const styles = {
     color: "#e6edf3",
     fontSize: 13,
     lineHeight: 1.5,
+  },
+  saveBtn: {
+    background: "#1f6feb",
+    color: "#fff",
+    border: "none",
+    borderRadius: 6,
+    padding: "6px 10px",
+    fontSize: 13,
+    cursor: "pointer",
+    fontFamily: "inherit",
+  },
+  savedEmpty: {
+    fontSize: 12,
+    color: "#888",
+  },
+  savedRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+  },
+  savedName: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: 500,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  smallBtn: {
+    border: "1px solid #ccc",
+    background: "#fff",
+    borderRadius: 4,
+    padding: "2px 8px",
+    fontSize: 12,
+    cursor: "pointer",
+    fontFamily: "inherit",
   },
 };
