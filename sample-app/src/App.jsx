@@ -50,71 +50,73 @@ export default function App() {
 
   return (
     <div style={styles.shell}>
-      {/* Left: page tabs */}
-      <aside style={styles.left}>
+      {/* Top: brand + horizontal page nav */}
+      <header style={styles.nav}>
         <h1 style={styles.title}>react-developer-toolkit</h1>
-        <ul style={styles.list}>
+        <nav style={styles.tabs}>
           {pages.map((p) => (
-            <li key={p.key}>
-              <button
-                onClick={() => setActivePage(p.key)}
-                style={{
-                  ...styles.listBtn,
-                  ...(p.key === activePage ? styles.listBtnActive : {}),
-                }}
-              >
-                {p.name}
-              </button>
-            </li>
+            <button
+              key={p.key}
+              onClick={() => setActivePage(p.key)}
+              style={{
+                ...styles.tab,
+                ...(p.key === activePage ? styles.tabActive : {}),
+              }}
+            >
+              {p.name}
+            </button>
           ))}
-        </ul>
+        </nav>
+      </header>
 
-        {activePage === "demos" && (
-          <ul style={{ ...styles.list, marginTop: 8 }}>
-            {demos.map((d) => (
-              <li key={d.key}>
-                <button
-                  onClick={() => setActiveKey(d.key)}
-                  style={{
-                    ...styles.listBtn,
-                    ...(d.key === activeKey ? styles.listBtnActive : {}),
-                  }}
-                >
-                  {d.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </aside>
+      {/* Horizontal demo sub-tabs (only on the Demos page) */}
+      {activePage === "demos" && (
+        <div style={styles.subTabs}>
+          {demos.map((d) => (
+            <button
+              key={d.key}
+              onClick={() => setActiveKey(d.key)}
+              style={{
+                ...styles.tab,
+                ...(d.key === activeKey ? styles.tabActive : {}),
+              }}
+            >
+              {d.name}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Right: live component + code */}
-      <section style={styles.right}>
+      {/* Content below the nav */}
+      <main style={styles.content}>
         {activePage === "demos" ? (
-          <>
+          <div style={styles.demoWrap}>
             <div style={styles.demoCard}>
               <h2 style={styles.demoTitle}>{activeDemo?.name || ""}</h2>
               {ActiveDemo && <ActiveDemo />}
             </div>
 
-            <div style={{ ...styles.codeCard, ...(activeDemo ? {} : { display: "none" }) }}>
-              <div style={styles.codeHeader}>
-                <code style={styles.codeFile}>{activeDemo?.file || ""}</code>
-                <button onClick={() => handleCopy(activeDemo?.code)} style={styles.copyBtn}>
-                  {copied ? "copied ✓" : "copy"}
-                </button>
+            {activeDemo && (
+              <div style={styles.codeCard}>
+                <div style={styles.codeHeader}>
+                  <code style={styles.codeFile}>{activeDemo.file}</code>
+                  <button
+                    onClick={() => handleCopy(activeDemo.code)}
+                    style={styles.copyBtn}
+                  >
+                    {copied ? "copied ✓" : "copy"}
+                  </button>
+                </div>
+                <pre style={styles.codePre}>
+                  <code>{activeDemo.code}</code>
+                </pre>
               </div>
-              <pre style={styles.codePre}>
-                <code>{activeDemo?.code || ""}</code>
-              </pre>
-            </div>
-          </>
-        ) : (
-          <div style={{ height: "100%", width: "100%", padding: 0 }}>
-            <CardBuilder />
+            )}
           </div>
+        ) : (
+          <CardBuilder />
         )}
-      </section>
+      </main>
     </div>
   );
 }
@@ -122,41 +124,71 @@ export default function App() {
 const styles = {
   shell: {
     display: "flex",
+    flexDirection: "column",
     height: "100vh",
+    overflow: "hidden",
     fontFamily: "system-ui, sans-serif",
     color: "#1a1a1a",
+    background: "#fff",
   },
-  left: {
-    width: "220px",
+  nav: {
+    display: "flex",
+    alignItems: "center",
+    gap: 16,
     flexShrink: 0,
-    borderRight: "1px solid #ddd",
-    padding: "16px",
-    boxSizing: "border-box",
-    overflowY: "auto",
-    backgroundColor: "#f6f8fa",
+    padding: "10px 16px",
+    borderBottom: "1px solid #ddd",
+    backgroundColor: "#fff",
   },
-  title: { fontSize: 15, fontWeight: 700, margin: "0 0 16px", wordBreak: "break-word" },
-  list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 },
-  listBtn: {
-    width: "100%",
-    textAlign: "left",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: "#ccc",
+  title: { fontSize: 15, fontWeight: 700, margin: 0, whiteSpace: "nowrap" },
+  tabs: {
+    display: "flex",
+    gap: 6,
+    marginLeft: 8,
+  },
+  tab: {
+    border: "1px solid #ccc",
     background: "#fff",
     borderRadius: 8,
-    padding: "10px 12px",
+    padding: "6px 14px",
     fontSize: 14,
     cursor: "pointer",
     fontFamily: "inherit",
   },
-  listBtnActive: { background: "#eef2ff", borderColor: "#6366f1", fontWeight: 600 },
-  right: { flex: 1, overflowY: "auto", padding: 20, boxSizing: "border-box" },
+  tabActive: {
+    border: "1px solid #6366f1",
+    background: "#eef2ff",
+    color: "#3730a3",
+    fontWeight: 600,
+  },
+  subTabs: {
+    display: "flex",
+    gap: 6,
+    flexShrink: 0,
+    padding: "8px 16px",
+    borderBottom: "1px solid #eee",
+    backgroundColor: "#f6f8fa",
+    overflowX: "auto",
+  },
+  content: {
+    flex: 1,
+    overflowY: "auto",
+    padding: 20,
+    boxSizing: "border-box",
+    display: "flex",
+    flexDirection: "column",
+    minHeight: 0,
+  },
+  demoWrap: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 16,
+    width: "100%",
+  },
   demoCard: {
     border: "1px solid #ddd",
     borderRadius: 10,
     padding: 16,
-    marginBottom: 16,
     background: "#fff",
   },
   demoTitle: { fontSize: 16, margin: "0 0 12px" },

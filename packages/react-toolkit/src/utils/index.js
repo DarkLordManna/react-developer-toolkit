@@ -7,5 +7,8 @@ export {
   loadCard,
   listCards,
   deleteCard,
+  saveThemePreset,
+  listThemePresets,
+  deleteThemePreset,
   STORE_KEY,
 } from "./cardSaver.js";

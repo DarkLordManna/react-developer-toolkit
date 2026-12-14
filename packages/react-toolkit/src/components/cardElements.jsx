@@ -1,11 +1,13 @@
-// registry of content elements addable into the card
+// registry of content elements addable into the card.
+// field types: "color" → square swatch, "size" → size-icon + input,
+// options → dropdown, default → text input
 const contentElements = {
   title: {
     label: "Title",
     fields: [
       { k: "text", d: "Title" },
-      { k: "color", d: "inherit" },
-      { k: "size", d: "1.4rem" },
+      { k: "color", d: "inherit", type: "color" },
+      { k: "size", d: "1.4rem", type: "size" },
       { k: "align", d: "left", options: ["left", "center", "right"] },
     ],
   },
@@ -13,8 +15,8 @@ const contentElements = {
     label: "Subtitle",
     fields: [
       { k: "text", d: "Subtitle" },
-      { k: "color", d: "inherit" },
-      { k: "size", d: "0.9rem" },
+      { k: "color", d: "inherit", type: "color" },
+      { k: "size", d: "0.9rem", type: "size" },
       { k: "align", d: "left", options: ["left", "center", "right"] },
     ],
   },
@@ -22,7 +24,8 @@ const contentElements = {
     label: "Body",
     fields: [
       { k: "text", d: "Body text here." },
-      { k: "color", d: "inherit" },
+      { k: "color", d: "inherit", type: "color" },
+      { k: "size", d: "0.95rem", type: "size" },
       { k: "align", d: "left", options: ["left", "center", "right"] },
     ],
   },
@@ -37,7 +40,6 @@ const contentElements = {
     label: "Image",
     fields: [
       { k: "src", d: "https://picsum.photos/100" },
-      { k: "size", d: "64px" },
       { k: "shape", d: "square", options: ["square", "circle"] },
     ],
   },
@@ -46,6 +48,7 @@ const contentElements = {
     fields: [
       { k: "name", d: "★" },
       { k: "color", d: "#6366f1", type: "color" },
+      { k: "size", d: "1.4rem", type: "size" },
     ],
   },
   badge: {
@@ -53,16 +56,27 @@ const contentElements = {
     fields: [
       { k: "text", d: "New" },
       { k: "color", d: "#238636", type: "color" },
+      { k: "size", d: "12px", type: "size" },
     ],
   },
-  divider: { label: "Divider", fields: [] },
-  list: { label: "List", fields: [{ k: "items", d: "first, second, third" }] },
+  divider: {
+    label: "Divider",
+    fields: [{ k: "color", d: "#c4c4c4", type: "color" }],
+  },
+  list: {
+    label: "List",
+    fields: [
+      { k: "items", d: "first, second, third" },
+      { k: "size", d: "0.95rem", type: "size" },
+    ],
+  },
   link: {
     label: "Link",
     fields: [
       { k: "text", d: "Learn more" },
       { k: "href", d: "https://example.com" },
-      { k: "color", d: "inherit" },
+      { k: "color", d: "inherit", type: "color" },
+      { k: "size", d: "0.9rem", type: "size" },
       { k: "align", d: "left", options: ["left", "center", "right"] },
     ],
   },
@@ -71,7 +85,8 @@ const contentElements = {
     fields: [
       { k: "value", d: "42" },
       { k: "label", d: "Users" },
-      { k: "color", d: "inherit" },
+      { k: "color", d: "inherit", type: "color" },
+      { k: "size", d: "1.6rem", type: "size" },
       { k: "align", d: "center", options: ["left", "center", "right"] },
     ],
   },
@@ -80,6 +95,8 @@ const contentElements = {
     fields: [
       { k: "value", d: "4" },
       { k: "max", d: "5" },
+      { k: "color", d: "#f5a623", type: "color" },
+      { k: "size", d: "1rem", type: "size" },
     ],
   },
   progress: {
@@ -87,13 +104,15 @@ const contentElements = {
     fields: [
       { k: "value", d: "60" },
       { k: "color", d: "#6366f1", type: "color" },
+      { k: "color2", d: "#e6e6e6", type: "color" },
     ],
   },
   footer: {
     label: "Footer",
     fields: [
       { k: "text", d: "Powered by toolkit" },
-      { k: "color", d: "inherit" },
+      { k: "color", d: "inherit", type: "color" },
+      { k: "size", d: "12px", type: "size" },
       { k: "align", d: "left", options: ["left", "center", "right"] },
     ],
   },
@@ -102,6 +121,7 @@ const contentElements = {
     fields: [
       { k: "label", d: "Enabled" },
       { k: "on", d: "true", options: ["true", "false"] },
+      { k: "size", d: "14px", type: "size" },
     ],
   },
 };
@@ -147,6 +167,10 @@ const defaultPos = {
   toggle: { x: 5, y: 5, w: 35, h: 10 },
 };
 
+// text element types: in the preview these shrink-wrap to their content so
+// the selection boundary hugs the text in all four directions (not the box)
+const TEXT_FLOW = ["title", "subtitle", "body", "list", "link", "footer"];
+
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
@@ -170,7 +194,7 @@ function findFreeSpot(type, elements) {
 
 function posCss(pos) {
   if (!pos) return "";
-  return `position: absolute;\n  left: ${pos.x}%;\n  top: ${pos.y}%;\n  width: ${pos.w}%;\n  height: ${pos.h}%;\n  box-sizing: border-box;`;
+  return `position: absolute;\n  left: ${pos.x}%;\n  top: ${pos.y}%;\n  width: ${pos.w}%;\n  height: ${pos.h}%;`;
 }
 
 function computeResize(orig, handle, dxPct, dyPct) {
@@ -212,37 +236,37 @@ function snapTo(v) {
 function elCss(type, p) {
   switch (type) {
     case "title":
-      return `color: ${p.color || "inherit"};\n  font-size: ${p.size};\n  margin: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  text-align: ${p.align || "left"};`;
+      return `color: ${p.color || "inherit"};\n  font-size: ${p.size || "1.4rem"};\n  margin: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  text-align: ${p.align || "left"};`;
     case "subtitle":
-      return `color: ${p.color || "inherit"};\n  font-size: ${p.size};\n  opacity: 0.7;\n  margin: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  text-align: ${p.align || "left"};`;
+      return `color: ${p.color || "inherit"};\n  font-size: ${p.size || "0.9rem"};\n  opacity: 0.7;\n  margin: 0;\n  box-sizing: border-box;\n  display: flex;\n  flex-direction: column;\n  justify-content: center;\n  text-align: ${p.align || "left"};`;
     case "body":
-      return `color: ${p.color || "inherit"};\n  margin: 0;\n  box-sizing: border-box;\n  text-align: ${p.align || "left"};`;
+      return `color: ${p.color || "inherit"};\n  font-size: ${p.size || "0.95rem"};\n  margin: 0;\n  box-sizing: border-box;\n  text-align: ${p.align || "left"};`;
     case "button":
       return `box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: ${p.color};\n  color: #fff;\n  border: none;\n  border-radius: 6px;\n  cursor: pointer;`;
     case "image":
-      return `object-fit: cover;\n  border-radius: ${
+      return `box-sizing: border-box;\n  object-fit: cover;\n  border-radius: ${
         p.shape === "circle" ? "50%" : "8px"
       };`;
     case "icon":
-      return `display: flex;\n  align-items: center;\n  color: ${p.color};\n  font-size: 1.4rem;`;
+      return `box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  color: ${p.color};\n  font-size: ${p.size || "1.4rem"};`;
     case "badge":
-      return `box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: ${p.color};\n  color: #fff;\n  border-radius: 999px;\n  font-size: 12px;`;
+      return `box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: ${p.color};\n  color: #fff;\n  border-radius: 999px;\n  font-size: ${p.size || "12px"};`;
     case "divider":
-      return `width: 100%;\n  height: 1px;\n  margin: auto 0;\n  border: none;\n  background: rgba(128, 128, 128, 0.4);`;
+      return `width: 100%;\n  height: 1px;\n  margin: auto 0;\n  border: none;\n  background: ${p.color || "#c4c4c4"};`;
     case "list":
-      return `margin: 0;\n  box-sizing: border-box;\n  padding-left: 20px;`;
+      return `margin: 0;\n  box-sizing: border-box;\n  padding-left: 20px;\n  font-size: ${p.size || "0.95rem"};`;
     case "link":
-      return `display: block;\n  box-sizing: border-box;\n  color: ${p.color || "inherit"};\n  text-align: ${p.align || "left"};`;
+      return `display: block;\n  box-sizing: border-box;\n  color: ${p.color || "inherit"};\n  font-size: ${p.size || "0.9rem"};\n  text-align: ${p.align || "left"};`;
     case "stat":
-      return `color: ${p.color || "inherit"};\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  text-align: ${p.align || "left"};`;
+      return `box-sizing: border-box;\n  color: ${p.color || "inherit"};\n  font-size: ${p.size || "1.6rem"};\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  text-align: ${p.align || "left"};`;
     case "rating":
-      return `display: flex;\n  align-items: center;\n  color: #f5a623;`;
+      return `box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  color: ${p.color || "#f5a623"};\n  font-size: ${p.size || "1rem"};`;
     case "progress":
-      return `box-sizing: border-box;\n  background: rgba(0, 0, 0, 0.1);\n  border-radius: 999px;`;
+      return `box-sizing: border-box;\n  background: ${p.color2 || "#e6e6e6"};\n  border-radius: 999px;`;
     case "footer":
-      return `color: ${p.color || "inherit"};\n  font-size: 12px;\n  opacity: 0.6;\n  margin: 0;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  text-align: ${p.align || "left"};`;
+      return `color: ${p.color || "inherit"};\n  font-size: ${p.size || "12px"};\n  opacity: 0.6;\n  margin: 0;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  text-align: ${p.align || "left"};`;
     case "toggle":
-      return `display: flex;\n  align-items: center;\n  gap: 6px;\n  cursor: pointer;`;
+      return `box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  cursor: pointer;\n  font-size: ${p.size || "14px"};`;
     default:
       return null;
   }
@@ -267,7 +291,7 @@ function renderElement(type, p, cls) {
     case "badge":
       return <span className={cls}>{p.text}</span>;
     case "divider":
-      return <hr className={cls} />;
+      return <hr className={cls} style={{ background: p.color }} />;
     case "list":
       return (
         <ul className={cls}>
@@ -277,8 +301,9 @@ function renderElement(type, p, cls) {
         </ul>
       );
     case "link":
+      // preview-only: block navigation so links stay inert inside the builder
       return (
-        <a className={cls} href={p.href}>
+        <a className={cls} href={p.href} onClick={(e) => e.preventDefault()}>
           {p.text}
         </a>
       );
@@ -299,7 +324,14 @@ function renderElement(type, p, cls) {
     case "progress":
       return (
         <div className={cls}>
-          <div> </div>
+          <div
+            style={{
+              width: `${Math.min(100, Math.max(0, +p.value || 0))}%`,
+              height: "100%",
+              background: p.color || "#6366f1",
+              borderRadius: "999px",
+            }}
+          />
         </div>
       );
     case "footer":
@@ -325,6 +357,7 @@ export {
   clamp,
   boxesOverlap,
   findFreeSpot,
+  TEXT_FLOW,
   posCss,
   computeResize,
   snapTo,

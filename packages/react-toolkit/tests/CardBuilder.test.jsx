@@ -39,8 +39,8 @@ describe("CardBuilder", () => {
   it("adds and removes an element from the card", async () => {
     const user = userEvent.setup();
     const { queryByText } = render(<CardBuilder />);
-    // pick "Button" in the dropdown, then add it with the + button
-    await user.selectOptions(screen.getByRole("combobox"), "button");
+    // pick "Button" in the element type dropdown, then add it with the + button
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "button");
     await user.click(screen.getByRole("button", { name: "+" }));
     expect(queryByText("Button #1")).toBeTruthy();
     // generated jsx now carries the button instead of the Hello World fallback
@@ -65,7 +65,8 @@ describe("CardBuilder", () => {
   it("pin button keeps dropdown selection after adding", async () => {
     const user = userEvent.setup();
     render(<CardBuilder />);
-    const getMainDropdown = () => screen.getAllByRole("combobox")[0];
+    // element dropdown is now at index 1 (shadow dropdown is index 0)
+    const getMainDropdown = () => screen.getAllByRole("combobox")[1];
     await user.click(screen.getByTitle("Pin type"));
     await user.selectOptions(getMainDropdown(), "button");
     await user.click(screen.getByRole("button", { name: "+" }));
@@ -81,9 +82,9 @@ describe("CardBuilder", () => {
   it("offers an alignment option for text elements and emits text-align", async () => {
     const user = userEvent.setup();
     const { container } = render(<CardBuilder />);
-    await user.selectOptions(screen.getByRole("combobox"), "title");
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "title");
     await user.click(screen.getByRole("button", { name: "+" }));
-    // pick center alignment in the element's properties block
+    // the just-added element's block is open; pick center alignment
     const alignSelect = screen
       .getAllByRole("combobox")
       .find((s) => ["left", "center", "right"].includes(s.value));
@@ -97,11 +98,12 @@ describe("CardBuilder", () => {
   it("selecting an element block shows its control box in the preview", async () => {
     const user = userEvent.setup();
     render(<CardBuilder />);
-    await user.selectOptions(screen.getByRole("combobox"), "button");
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "button");
     await user.click(screen.getByRole("button", { name: "+" }));
     const box = () => document.querySelector(".navCard-button")?.parentElement;
     // add a second element (auto-selects it): the button box loses its outline
-    await user.selectOptions(screen.getAllByRole("combobox")[0], "title");
+    // element dropdown is now at index 1 (shadow dropdown is index 0)
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "title");
     await user.click(screen.getByRole("button", { name: "+" }));
     expect(box().style.outline).not.toContain("dashed");
     // select the button from the Properties tab → its dashed box appears
@@ -112,7 +114,7 @@ describe("CardBuilder", () => {
   it("generates CSS with absolute positioning for elements", async () => {
     const user = userEvent.setup();
     const { container } = render(<CardBuilder />);
-    await user.selectOptions(screen.getByRole("combobox"), "button");
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "button");
     await user.click(screen.getByRole("button", { name: "+" }));
     await user.click(screen.getByRole("button", { name: "Generate Code" }));
     const pres = container.querySelectorAll("pre");
@@ -120,6 +122,63 @@ describe("CardBuilder", () => {
     expect(cssText).toContain("position: relative");
     expect(cssText).toContain("position: absolute");
     expect(cssText).toContain("left:");
+  });
+
+  it("escapes braces/quotes in element text in generated JSX", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<CardBuilder />);
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "title");
+    await user.click(screen.getByRole("button", { name: "+" }));
+    const titleInput = screen
+      .getAllByDisplayValue("Title")
+      .find((el) => el.tagName === "INPUT");
+    // jsdom user-event can't key braces; set the value natively instead
+    const setter = Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(titleInput),
+      "value"
+    ).set;
+    setter.call(titleInput, 'a{b} <c> & "d"');
+    titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+    await user.click(screen.getByRole("button", { name: "Generate Code" }));
+    const jsxPre = container.querySelectorAll("pre")[0].textContent;
+    // braces become JSX string expressions; < > & become entities
+    expect(jsxPre).toContain('{"{"}');
+    expect(jsxPre).toContain('{"}"}');
+    expect(jsxPre).toContain("&lt;c&gt;");
+    expect(jsxPre).toContain("&amp;");
+    expect(jsxPre).not.toContain("a{b}");
+  });
+
+  it("progress element renders a filled bar in the generated JSX", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<CardBuilder />);
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "progress");
+    await user.click(screen.getByRole("button", { name: "+" }));
+    await user.click(screen.getByRole("button", { name: "Generate Code" }));
+    const jsxPre = container.querySelectorAll("pre")[0].textContent;
+    expect(jsxPre).toContain("width: 60%");
+  });
+
+  it("undo removes the last added element", async () => {
+    const user = userEvent.setup();
+    render(<CardBuilder />);
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "button");
+    await user.click(screen.getByRole("button", { name: "+" }));
+    expect(screen.getByText("Button #1")).toBeTruthy();
+    await user.click(screen.getByTitle("Undo"));
+    expect(screen.queryByText("Button #1")).toBeNull();
+  });
+
+  it("duplicates an element", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<CardBuilder />);
+    await user.selectOptions(screen.getAllByRole("combobox")[1], "button");
+    await user.click(screen.getByRole("button", { name: "+" }));
+    const dupBtns = container.querySelectorAll('[title="Duplicate"]');
+    await user.click(dupBtns[0]);
+    await user.click(screen.getByRole("button", { name: "Generate Code" }));
+    const jsxText = container.querySelectorAll("pre")[0].textContent;
+    expect((jsxText.match(/<button/g) || []).length).toBe(2);
   });
 
   it("offers extra card themes and emits their CSS surface", async () => {
@@ -132,7 +191,8 @@ describe("CardBuilder", () => {
       return pres[pres.length - 1];
     };
     await user.click(screen.getByRole("radio", { name: "Brutalism" }));
-    expect(cssPre().textContent).toContain("box-shadow: 6px 6px 0 0 #000");
+    // brutal shadow now follows the controllable size (default md → 5px)
+    expect(cssPre().textContent).toContain("box-shadow: 5px 5px 0 0 #000000");
     // glass theme adds a backdrop (the CSS pre updates in place on re-render)
     await user.click(screen.getByRole("radio", { name: "Glass" }));
     expect(cssPre().textContent).toContain("backdrop-filter: blur(10px)");

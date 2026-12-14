@@ -184,4 +184,35 @@ export function deleteCard(name) {
   );
 }
 
-export { STORE_KEY };
+// saved theme presets (theme, bgColor, glassTint, border, shadow)
+const THEME_KEY = "react-toolkit-theme-presets";
+
+export function saveThemePreset(preset) {
+  let list = [];
+  try {
+    list = JSON.parse(localStorage.getItem(THEME_KEY) || "[]");
+  } catch {}
+  list.push({
+    ...preset,
+    name: preset.name || `theme-${Date.now().toString(36)}`,
+  });
+  const named = list[list.length - 1].name;
+  localStorage.setItem(THEME_KEY, JSON.stringify(list.filter((p, i) => p.name !== named || i === list.length - 1)));
+}
+
+export function listThemePresets() {
+  try {
+    return JSON.parse(localStorage.getItem(THEME_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+export function deleteThemePreset(name) {
+  localStorage.setItem(
+    THEME_KEY,
+    JSON.stringify(listThemePresets().filter((p) => p.name !== name))
+  );
+}
+
+export { STORE_KEY, THEME_KEY };

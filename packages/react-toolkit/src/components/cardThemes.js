@@ -1,9 +1,17 @@
+// shadow geometry per size preset; color comes from shadowColor with a
+// per-size alpha so the default stays soft
 const cardShadows = {
-  sm: "0 1px 2px rgba(0,0,0,0.05)",
-  md: "0 4px 6px rgba(0,0,0,0.1)",
-  lg: "0 10px 15px rgba(0,0,0,0.1)",
-  xl: "0 20px 25px rgba(0,0,0,0.15)",
+  none: "none",
+  sm: "0 1px 2px",
+  md: "0 4px 6px",
+  lg: "0 10px 15px",
+  xl: "0 20px 25px",
 };
+
+const shadowAlpha = { sm: 0.05, md: 0.1, lg: 0.1, xl: 0.15 };
+
+// brutalism uses a hard, opaque offset shadow; scale the offset with the size
+const brutalOffset = { sm: "3px 3px 0 0", md: "5px 5px 0 0", lg: "8px 8px 0 0", xl: "10px 10px 0 0" };
 
 const cardThemes = {
   solid: { description: "Solid" },
@@ -14,21 +22,47 @@ const cardThemes = {
   brutal: { description: "Brutalism" },
 };
 
+function hexA(hex, a) {
+  const h = String(hex || "#000000").replace("#", "");
+  const full = h.length === 3 ? h.replace(/./g, (c) => c + c) : h;
+  const n = parseInt(full, 16);
+  if (Number.isNaN(n)) return `rgba(0, 0, 0, ${a})`;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
 // per-theme card surface, shared by the live Card and the generated CSS
-function themeStyle(theme, { bgColor, border, shadow, glassTint = "#6366f1" }) {
+function themeStyle(
+  theme,
+  {
+    bgColor,
+    border,
+    borderColor = "#e0e0e0",
+    borderWidth = "1px",
+    shadow = "md",
+    shadowColor = "#000000",
+    glassTint = "#6366f1",
+    gradientFrom = "#667eea",
+    gradientTo = "#764ba2",
+  }
+) {
   const borderFor = (color) =>
     border === "none"
       ? "none"
       : border === "dashed"
-        ? `1px dashed ${color}`
-        : `1px solid ${color}`;
+        ? `${borderWidth} dashed ${color}`
+        : `${borderWidth} solid ${color}`;
+  const shadowFor = () =>
+    !shadow || shadow === "none"
+      ? "none"
+      : `${cardShadows[shadow] || cardShadows.md} ${hexA(shadowColor, shadowAlpha[shadow] ?? 0.1)}`;
   switch (theme) {
     case "glass":
       return {
         background: `${glassTint}26`,
-        color: "#e6edf3",
-        border: "1px solid rgba(255, 255, 255, 0.35)",
-        boxShadow: shadow,
+        // the glass surface is light, so dark text reads best on it
+        color: "#1f2430",
+        border: "1px solid rgba(255, 255, 255, 0.55)",
+        boxShadow: shadowFor(),
         borderRadius: 12,
         backdropFilter: "blur(10px)",
       };
@@ -37,20 +71,20 @@ function themeStyle(theme, { bgColor, border, shadow, glassTint = "#6366f1" }) {
         background: "#161b22",
         color: "#e6edf3",
         border: borderFor("rgba(255, 255, 255, 0.18)"),
-        boxShadow: shadow,
+        boxShadow: shadowFor(),
         borderRadius: 12,
       };
     case "gradient":
       return {
-        background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+        background: `linear-gradient(135deg, ${gradientFrom} 0%, ${gradientTo} 100%)`,
         color: "#ffffff",
         border: "none",
-        boxShadow: shadow,
+        boxShadow: shadowFor(),
         borderRadius: 14,
       };
     case "neumorph":
       return {
-        background: "#e0e5ee",
+        background: bgColor || "#e0e5ee",
         color: "#3a3f5c",
         border: "none",
         boxShadow:
@@ -58,19 +92,28 @@ function themeStyle(theme, { bgColor, border, shadow, glassTint = "#6366f1" }) {
         borderRadius: 14,
       };
     case "brutal":
+      // hard offset shadow, opaque, scaled by the chosen size + colour
       return {
         background: bgColor || "#fef3f0",
         color: "#1a1a1a",
-        border: "3px solid #000",
-        boxShadow: "6px 6px 0 0 #000",
+        border:
+          border === "none"
+            ? "none"
+            : border === "dashed"
+              ? `${borderWidth} dashed #000`
+              : `${borderWidth} solid #000`,
+        boxShadow:
+          !shadow || shadow === "none"
+            ? "none"
+            : `${brutalOffset[shadow] || brutalOffset.md} ${shadowColor}`,
         borderRadius: 0,
       };
     default:
       return {
         background: bgColor,
         color: "#1a1a1a",
-        border: borderFor(border === "dashed" ? "#888" : "#e0e0e0"),
-        boxShadow: shadow,
+        border: borderFor(borderColor),
+        boxShadow: shadowFor(),
         borderRadius: 8,
       };
   }

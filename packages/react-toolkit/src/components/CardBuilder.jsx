@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, Fragment } from "react";
 import {
   cardShadows,
   cardThemes,
@@ -14,6 +14,7 @@ import {
   clamp,
   boxesOverlap,
   findFreeSpot,
+  TEXT_FLOW,
   posCss,
   computeResize,
   snapTo,
@@ -26,6 +27,9 @@ import {
   loadCard,
   listCards,
   deleteCard,
+  saveThemePreset,
+  listThemePresets,
+  deleteThemePreset,
 } from "../utils/cardSaver.js";
 
 export { snapTo };
@@ -37,9 +41,11 @@ const defaultState = {
   bgColor: "#ffffff",
   glassTint: "#6366f1",
   border: "solid",
-  shadow: cardShadows.md,
+  borderColor: "#e0e0e0",
+  borderWidth: "1px",
+  shadow: "md",
+  shadowColor: "#000000",
   padding: "16px",
-  fontSize: "14px",
   width: "",
   height: "",
   elements: [],
@@ -53,25 +59,73 @@ export default function CardBuilder() {
   const [copied, setCopied] = useState(false);
   const [pinType, setPinType] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const [viewLive, setViewLive] = useState(false);
   const [savedList, setSavedList] = useState(() => listCards());
+  const [themePresets, setThemePresets] = useState(() => listThemePresets());
 
   // drag / resize state
   const [drag, setDrag] = useState(null); // { id, mode, startX, startY, origPos }
   const previewRef = useRef(null);
 
-  const updateProp = useCallback((key, value) => {
-    setState((s) => ({ ...s, [key]: value }));
-  }, []);
+  // undo/redo history (snapshots of card props + elements)
+  const undoRef = useRef([]);
+  const redoRef = useRef([]);
+  const lastPushRef = useRef(0);
+  const snap = (s) =>
+    JSON.stringify({
+      name: s.name,
+      theme: s.theme,
+      bgColor: s.bgColor,
+      glassTint: s.glassTint,
+      gradientFrom: s.gradientFrom,
+      gradientTo: s.gradientTo,
+      border: s.border,
+      borderColor: s.borderColor,
+      borderWidth: s.borderWidth,
+      shadow: s.shadow,
+      shadowColor: s.shadowColor,
+      padding: s.padding,
+      width: s.width,
+      height: s.height,
+      elements: s.elements,
+    });
+  const commit = (updater) => {
+    // burst-group: one entry per ~400ms of rapid changes
+    if (!undoRef.current.length || Date.now() - lastPushRef.current > 400)
+      undoRef.current.push(snap(state));
+    lastPushRef.current = Date.now();
+    redoRef.current = [];
+    setState(updater);
+  };
+  const undo = () => {
+    if (!undoRef.current.length) return;
+    redoRef.current.push(snap(state));
+    const prev = JSON.parse(undoRef.current.pop());
+    setState((s) => ({ ...s, ...prev }));
+  };
+  const redo = () => {
+    if (!redoRef.current.length) return;
+    undoRef.current.push(snap(state));
+    const next = JSON.parse(redoRef.current.pop());
+    setState((s) => ({ ...s, ...next }));
+  };
+
+  const updateProp = (key, value) => {
+    commit((s) => ({ ...s, [key]: value }));
+  };
 
   const addElement = () => {
     const id = uid();
-    setState((s) => {
+    commit((s) => {
       const pos = findFreeSpot(selType, s.elements);
+      // text elements start auto-sized (shrink-wrap); the box is fixed once
+      // the user drags or resizes them
+      const auto = TEXT_FLOW.includes(selType);
       return {
         ...s,
         elements: [
           ...s.elements,
-          { id, type: selType, props: defaultsFor(selType), pos },
+          { id, type: selType, props: defaultsFor(selType), pos, auto },
         ],
       };
     });
@@ -79,8 +133,28 @@ export default function CardBuilder() {
     if (!pinType) setSelType(Object.keys(contentElements)[0]);
   };
 
+  const duplicateElement = (id) => {
+    const src = state.elements.find((el) => el.id === id);
+    if (!src) return;
+    const nid = uid();
+    commit((s) => ({
+      ...s,
+      elements: [
+        ...s.elements,
+        {
+          id: nid,
+          type: src.type,
+          props: { ...src.props },
+          pos: findFreeSpot(src.type, s.elements),
+          auto: src.auto,
+        },
+      ],
+    }));
+    setSelectedId(nid);
+  };
+
   const removeElement = (id) => {
-    setState((s) => ({
+    commit((s) => ({
       ...s,
       elements: s.elements.filter((el) => el.id !== id),
     }));
@@ -88,7 +162,7 @@ export default function CardBuilder() {
   };
 
   const updateElProp = (id, key, value) => {
-    setState((s) => ({
+    commit((s) => ({
       ...s,
       elements: s.elements.map((el) =>
         el.id === id ? { ...el, props: { ...el.props, [key]: value } } : el
@@ -97,7 +171,7 @@ export default function CardBuilder() {
   };
 
   const clearAll = () => {
-    setState(defaultState);
+    commit(() => ({ ...defaultState }));
     setSelType(Object.keys(contentElements)[0]);
     setPinType(false);
     setSelectedId(null);
@@ -106,9 +180,31 @@ export default function CardBuilder() {
   const toggleCode = () => setState((s) => ({ ...s, showCode: !s.showCode }));
 
   const handleSave = () => {
-    saveCard(state);
+    if (!state.name.trim()) return; // no empty-name cards
+    saveCard({ ...state, name: state.name.trim() });
     setSavedList(listCards());
     setSelectedId(null);
+  };
+
+  const handleShare = () => {
+    copyToClipboard(JSON.stringify(state));
+  };
+
+  const handleSavePreset = () => {
+    saveThemePreset({
+      name: `theme-${state.name.trim() || "card"}`,
+      theme: state.theme,
+      bgColor: state.bgColor,
+      glassTint: state.glassTint,
+      gradientFrom: state.gradientFrom,
+      gradientTo: state.gradientTo,
+      border: state.border,
+      borderColor: state.borderColor,
+      borderWidth: state.borderWidth,
+      shadow: state.shadow,
+      shadowColor: state.shadowColor,
+    });
+    setThemePresets(listThemePresets());
   };
 
   const handleLoad = (name) => {
@@ -126,47 +222,63 @@ export default function CardBuilder() {
     setSavedList(listCards());
   };
 
-  // ── drag / resize handlers ─────────────────────────────────────────
-  const onElementMouseDown = (e, el) => {
-    if (e.button !== 0) return;
+  // ── drag / resize handlers (mouse + touch) ──────────────────────────
+  // measure an auto-sized element's real box in % of the card so the clamp
+  // uses its actual size, not the stored default
+  const autoBoxPct = (node, cardEl) => {
+    const r = node.getBoundingClientRect();
+    const cr = cardEl.getBoundingClientRect();
+    return {
+      w: +((r.width / cr.width) * 100).toFixed(1),
+      h: +((r.height / cr.height) * 100).toFixed(1),
+    };
+  };
+  const beginDrag = (e, el, mode) => {
+    if (e.button != null && e.button !== 0) return;
     e.stopPropagation();
+    const pt = e.touches ? e.touches[0] : e;
     const cardEl = previewRef.current;
     if (!cardEl) return;
+    let origPos = { ...el.pos };
+    // an auto element starts shrink-wrapped: freeze its real box on first
+    // touch so it stays movable/resizable but stops following the text
+    if (el.auto) {
+      const cls = assignClasses(state.name, state.elements).find(
+        (c) => c.id === el.id
+      )?.cls;
+      const node = cls ? cardEl.querySelector(`.${cls}`) : null;
+      if (node) origPos = { ...el.pos, ...autoBoxPct(node, cardEl) };
+      commit((s) => ({
+        ...s,
+        elements: s.elements.map((x) =>
+          x.id === el.id ? { ...x, auto: false, pos: origPos } : x
+        ),
+      }));
+    }
     setSelectedId(el.id);
     setDrag({
       id: el.id,
-      mode: "move",
-      startX: e.clientX,
-      startY: e.clientY,
-      origPos: { ...el.pos },
+      mode,
+      startX: pt.clientX,
+      startY: pt.clientY,
+      origPos,
       cardEl,
+      touch: !!e.touches,
     });
   };
-
-  const onHandleMouseDown = (e, el, handle) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    const cardEl = previewRef.current;
-    if (!cardEl) return;
-    setSelectedId(el.id);
-    setDrag({
-      id: el.id,
-      mode: handle,
-      startX: e.clientX,
-      startY: e.clientY,
-      origPos: { ...el.pos },
-      cardEl,
-    });
-  };
+  const onElementMouseDown = (e, el) => beginDrag(e, el, "move");
+  const onHandleMouseDown = (e, el, handle) => beginDrag(e, el, handle);
 
   useEffect(() => {
     if (!drag) return;
     const onMove = (e) => {
+      const pt = drag.touch ? e.touches[0] : e;
+      if (!pt) return;
       const card = drag.cardEl;
       const r = card.getBoundingClientRect();
       if (r.width === 0) return;
-      const dxPct = ((e.clientX - drag.startX) / r.width) * 100;
-      const dyPct = ((e.clientY - drag.startY) / r.height) * 100;
+      const dxPct = ((pt.clientX - drag.startX) / r.width) * 100;
+      const dyPct = ((pt.clientY - drag.startY) / r.height) * 100;
 
       setState((s) => ({
         ...s,
@@ -217,9 +329,13 @@ export default function CardBuilder() {
     const onUp = () => setDrag(null);
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
+    window.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onUp);
     return () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onUp);
     };
   }, [drag]);
 
@@ -242,43 +358,63 @@ export default function CardBuilder() {
     }
   };
 
+  // escape text for JSX children (single pass: entities + braces as literal)
+  const TXT_ENT = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "{": '{\"{\"}',
+    "}": '{\"}\"}',
+  };
+  const txt = (s) => String(s ?? "").replace(/[{}&<>]/g, (c) => TXT_ENT[c]);
+  // shortcut: quotes in src/href emit &quot; which JSX renders literally;
+  // switch to JSON.stringify form if real URLs ever carry quotes
+  const attr = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
   function elJsx(type, p, cls) {
     switch (type) {
       case "title":
-        return `<h3 className="${cls}">${p.text}</h3>`;
+        return `<h3 className="${cls}">${txt(p.text)}</h3>`;
       case "subtitle":
-        return `<p className="${cls}">${p.text}</p>`;
+        return `<p className="${cls}">${txt(p.text)}</p>`;
       case "body":
-        return `<p className="${cls}">${p.text}</p>`;
+        return `<p className="${cls}">${txt(p.text)}</p>`;
       case "button":
-        return `<button className="${cls}">${p.label}</button>`;
+        return `<button className="${cls}">${txt(p.label)}</button>`;
       case "image":
-        return `<img className="${cls}" src="${p.src}" alt="" />`;
+        return `<img className="${cls}" src="${attr(p.src)}" alt="" />`;
       case "icon":
-        return `<span className="${cls}">${p.name}</span>`;
+        return `<span className="${cls}">${txt(p.name)}</span>`;
       case "badge":
-        return `<span className="${cls}">${p.text}</span>`;
+        return `<span className="${cls}">${txt(p.text)}</span>`;
       case "divider":
         return `<hr className="${cls}" />`;
       case "list":
         return `<ul className="${cls}">\n${p.items
           .split(",")
-          .map((s) => `          <li>${s.trim()}</li>`)
+          .map((s) => `          <li>${txt(s.trim())}</li>`)
           .join("\n")}\n        </ul>`;
       case "link":
-        return `<a className="${cls}" href="${p.href}">${p.text}</a>`;
+        return `<a className="${cls}" href="${attr(p.href)}">${txt(p.text)}</a>`;
       case "stat":
-        return `<div className="${cls}"><div>${p.value}</div><div>${p.label}</div></div>`;
+        return `<div className="${cls}"><div>${txt(p.value)}</div><div>${txt(p.label)}</div></div>`;
       case "rating":
-        return `<div className="${cls}">${"★".repeat(+p.value || 0)}</div>`;
-      case "progress":
-        return `<div className="${cls}"><div></div></div>`;
+        return `<div className="${cls}">${"★".repeat(+p.value || 0)}${"☆".repeat(Math.max(0, (+p.max || 0) - (+p.value || 0)))}</div>`;
+      case "progress": {
+        const pct = Math.min(100, Math.max(0, +p.value || 0));
+        return `<div className="${cls}"><div style="width: ${pct}%; height: 100%; background: ${p.color || "#6366f1"}; border-radius: 999px;"></div></div>`;
+      }
       case "footer":
-        return `<p className="${cls}">${p.text}</p>`;
+        return `<p className="${cls}">${txt(p.text)}</p>`;
       case "toggle":
         return `<label className="${cls}"><input type="checkbox" ${
-          p.on === "true" ? "checked" : ""
-        } />${p.label}</label>`;
+          p.on === "true" ? "checked " : ""
+        }readOnly />${txt(p.label)}</label>`;
       default:
         return null;
     }
@@ -308,8 +444,13 @@ ${body}
     const surface = themeStyle(s.theme, {
       bgColor: s.bgColor,
       border: s.border,
+      borderColor: s.borderColor,
+      borderWidth: s.borderWidth,
       shadow: s.shadow,
+      shadowColor: s.shadowColor,
       glassTint: s.glassTint,
+      gradientFrom: s.gradientFrom,
+      gradientTo: s.gradientTo,
     });
 
     const elementClasses = assignClasses(s.name, s.elements);
@@ -321,7 +462,9 @@ ${body}
         const lines = [pcss, decl ? decl.replace(/\n/g, "\n  ") : ""]
           .filter(Boolean)
           .join("\n  ");
-        return `.${cls} {\n  ${lines}\n}`;
+        // untouched text elements shrink-wrap in the exported CSS too
+        const autoFill = el.auto ? "\n  width: auto;\n  height: auto;" : "";
+        return `.${cls} {\n  ${lines}${autoFill}\n}`;
       })
       .join("\n\n");
 
@@ -333,7 +476,6 @@ ${themeDecls(surface)}
   font-family: system-ui, sans-serif;
 `;
     if (s.padding) css += `  padding: ${s.padding};\n`;
-    if (s.fontSize) css += `  font-size: ${s.fontSize};\n`;
     if (s.width) css += `  width: ${s.width};\n`;
     if (s.height) css += `  min-height: ${s.height};\n`;
     css += `}`;
@@ -392,8 +534,11 @@ ${themeDecls(surface)}
   // the box. Neutralize them and fill the wrapper: the wrapper owns the box.
   const previewOverride = state.elements
     .map((el, i) => {
+      // auto (untouched) text elements shrink-wrap: boundary hugs the content
       const fill =
-        el.type === "divider" ? "" : "\n  width: 100%;\n  height: 100%;";
+        el.type === "divider" || el.auto
+          ? ""
+          : "\n  width: 100%;\n  height: 100%;";
       return `.${elementClasses[i].cls} {\n  position: static;\n  left: auto;\n  top: auto;${fill}\n}`;
     })
     .join("\n");
@@ -407,14 +552,21 @@ ${themeDecls(surface)}
           <div
             key={el.id}
             onMouseDown={(e) => onElementMouseDown(e, el)}
+            onTouchStart={(e) => onElementMouseDown(e, el)}
+            onTouchMove={(e) => {
+              if (drag) e.preventDefault();
+            }}
             style={{
               position: "absolute",
               left: `${p.x}%`,
               top: `${p.y}%`,
-              width: `${p.w}%`,
-              height: `${p.h}%`,
+              // auto text elements hug their content; the box is frozen the
+              // moment you grab or resize them (see beginDrag)
+              width: el.auto ? undefined : `${p.w}%`,
+              height: el.auto ? undefined : `${p.h}%`,
               cursor: "move",
               userSelect: "none",
+              touchAction: "none",
               outline: selected ? "1px dashed #6366f1" : "none",
             }}
           >
@@ -425,6 +577,7 @@ ${themeDecls(surface)}
                 <div
                   key={h}
                   onMouseDown={(e) => onHandleMouseDown(e, el, h)}
+                  onTouchStart={(e) => onHandleMouseDown(e, el, h)}
                   style={{
                     position: "absolute",
                     ...(h.includes("n") ? { top: -4 } : {}),
@@ -502,17 +655,72 @@ ${themeDecls(surface)}
           />
         </div>
 
-        {state.theme === "glass" && (
-          <div style={styles.propsRow}>
-            <label style={styles.label}>Glass Tint</label>
+        {state.theme === "gradient" && (
+          <>
+            <div style={styles.propsRow}>
+              <label style={styles.label}>Gradient From</label>
+              <input
+                type="color"
+                value={state.gradientFrom || "#667eea"}
+                onChange={(e) => updateProp("gradientFrom", e.target.value)}
+                style={styles.colorSwatch}
+              />
+            </div>
+            <div style={styles.propsRow}>
+              <label style={styles.label}>Gradient To</label>
+              <input
+                type="color"
+                value={state.gradientTo || "#764ba2"}
+                onChange={(e) => updateProp("gradientTo", e.target.value)}
+                style={styles.colorSwatch}
+              />
+            </div>
+          </>
+        )}
+
+        <div style={styles.propsRow}>
+          <label style={styles.label}>Border Color</label>
+          <input
+            type="color"
+            value={state.borderColor || "#e0e0e0"}
+            onChange={(e) => updateProp("borderColor", e.target.value)}
+            style={styles.colorSwatch}
+          />
+        </div>
+
+        <div style={styles.propsRow}>
+          <label style={styles.label}>Border Width</label>
+          <input
+            type="text"
+            value={state.borderWidth || "1px"}
+            onChange={(e) => updateProp("borderWidth", e.target.value)}
+            style={styles.input}
+            placeholder="e.g. 1px or 2px"
+          />
+        </div>
+
+        <div style={styles.propsRow}>
+          <label style={styles.label}>Shadow</label>
+          <div style={styles.addRow}>
+            <select
+              value={state.shadow || "md"}
+              onChange={(e) => updateProp("shadow", e.target.value)}
+              style={styles.input}
+            >
+              <option value="none">None</option>
+              <option value="sm">Small</option>
+              <option value="md">Medium</option>
+              <option value="lg">Large</option>
+              <option value="xl">XL</option>
+            </select>
             <input
               type="color"
-              value={state.glassTint}
-              onChange={(e) => updateProp("glassTint", e.target.value)}
+              value={state.shadowColor || "#000000"}
+              onChange={(e) => updateProp("shadowColor", e.target.value)}
               style={styles.colorSwatch}
             />
           </div>
-        )}
+        </div>
 
         <div style={styles.propsRow}>
           <label style={styles.label}>Add Element</label>
@@ -545,64 +753,117 @@ ${themeDecls(surface)}
           </div>
         </div>
 
-        {state.elements.map((el, i) => (
-          <div
-            key={el.id}
-            onClick={() => setSelectedId(el.id)}
-            style={{
-              ...styles.elBlock,
-              cursor: "pointer",
-              border:
-                el.id === selectedId
-                  ? "1px solid #6366f1"
-                  : styles.elBlock.border,
-            }}
-          >
-            <div style={styles.elHead}>
-              <span>
-                {contentElements[el.type].label} #{i + 1}
-              </span>
-              <button
-                onClick={() => removeElement(el.id)}
-                style={styles.elRemove}
-              >
-                ×
-              </button>
-            </div>
-            {contentElements[el.type].fields.map((f) => (
-              <div key={f.k} style={styles.propsRow}>
-                <label style={styles.label}>{f.k}</label>
-                {f.type === "color" ? (
-                  <input
-                    type="color"
-                    value={el.props[f.k]}
-                    onChange={(e) => updateElProp(el.id, f.k, e.target.value)}
-                    style={styles.colorSwatch}
-                  />
-                ) : f.options ? (
-                  <select
-                    value={el.props[f.k]}
-                    onChange={(e) => updateElProp(el.id, f.k, e.target.value)}
-                    style={styles.input}
-                  >
-                    {f.options.map((o) => (
-                      <option key={o} value={o}>
-                        {o}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    value={el.props[f.k]}
-                    onChange={(e) => updateElProp(el.id, f.k, e.target.value)}
-                    style={styles.input}
-                  />
+        {state.elements.map((el, i) => {
+          const open = el.id === selectedId;
+          return (
+            <div
+              key={el.id}
+              onClick={() => setSelectedId(open ? null : el.id)}
+              style={{
+                ...styles.elBlock,
+                cursor: "pointer",
+                border: open ? "1px solid #6366f1" : styles.elBlock.border,
+                padding: open ? 12 : 8,
+              }}
+            >
+              <div style={styles.elHead}>
+                <span style={{ fontSize: 10, color: "#666" }}>
+                  {open ? "▾" : "▸"}
+                </span>
+                <span>
+                  {contentElements[el.type].label} #{i + 1}
+                </span>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    duplicateElement(el.id);
+                  }}
+                  style={styles.smallBtn}
+                  title="Duplicate"
+                >
+                  ⧉
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeElement(el.id);
+                  }}
+                  style={styles.elRemove}
+                >
+                  ×
+                </button>
+              </div>
+              {open && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ display: "flex", flexDirection: "column", gap: 8 }}
+                >
+                  {contentElements[el.type].fields.map((f) =>
+                  f.type === "color" ? (
+                    <div key={f.k} style={styles.swatchRow}>
+                      <label style={styles.label}>{f.k}</label>
+                      <input
+                        type="color"
+                        value={
+                          /^#[0-9a-fA-F]{6}$/.test(el.props[f.k] || "")
+                            ? el.props[f.k]
+                            : "#000000"
+                        }
+                        onChange={(e) =>
+                          updateElProp(el.id, f.k, e.target.value)
+                        }
+                        style={styles.miniSwatch}
+                      />
+                    </div>
+                  ) : f.type === "size" ? (
+                    <div key={f.k} style={styles.swatchRow}>
+                      <label style={styles.label}>{f.k}</label>
+                      <span style={styles.sizeIcon}>⇡</span>
+                      <input
+                        type="text"
+                        value={el.props[f.k]}
+                        onChange={(e) =>
+                          updateElProp(el.id, f.k, e.target.value)
+                        }
+                        style={{ ...styles.input, flex: 1, padding: "4px 8px" }}
+                      />
+                    </div>
+                  ) : f.options ? (
+                    <div key={f.k} style={styles.swatchRow}>
+                      <label style={styles.label}>{f.k}</label>
+                      <select
+                        value={el.props[f.k]}
+                        onChange={(e) =>
+                          updateElProp(el.id, f.k, e.target.value)
+                        }
+                        style={{ ...styles.input, flex: 1, padding: "4px 8px" }}
+                      >
+                        {f.options.map((o) => (
+                          <option key={o} value={o}>
+                            {o}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <div key={f.k} style={styles.propsRow}>
+                      <label style={styles.label}>{f.k}</label>
+                      <input
+                        type="text"
+                        value={el.props[f.k]}
+                        onChange={(e) =>
+                          updateElProp(el.id, f.k, e.target.value)
+                        }
+                        style={styles.input}
+                      />
+                    </div>
+                  )
                 )}
               </div>
-            ))}
-          </div>
-        ))}
+              )}
+            </div>
+          );
+        })}
 
         <div style={styles.propsRow}>
           <label style={styles.label}>Width</label>
@@ -628,36 +889,17 @@ ${themeDecls(surface)}
 
         <div style={styles.propsRow}>
           <label style={styles.label}>Border</label>
-          <div style={styles.options}>
+          <select
+            value={state.border}
+            onChange={(e) => updateProp("border", e.target.value)}
+            style={styles.input}
+          >
             {Object.entries(cardBorders).map(([k, v]) => (
-              <label key={k} style={styles.option}>
-                <input
-                  type="radio"
-                  name="border"
-                  checked={state.border === k}
-                  onChange={() => updateProp("border", k)}
-                />
-                <span style={{ marginLeft: 4 }}>{v.description}</span>
-              </label>
+              <option key={k} value={k}>
+                {v.description}
+              </option>
             ))}
-          </div>
-        </div>
-
-        <div style={styles.propsRow}>
-          <label style={styles.label}>Shadow</label>
-          <div style={styles.options}>
-            {Object.entries(cardShadows).map(([k, v]) => (
-              <label key={k} style={styles.option}>
-                <input
-                  type="radio"
-                  name="shadow"
-                  checked={state.shadow === v}
-                  onChange={() => updateProp("shadow", v)}
-                />
-                <span style={{ marginLeft: 4 }}>{k}</span>
-              </label>
-            ))}
-          </div>
+          </select>
         </div>
 
         <div style={styles.propsRow}>
@@ -667,25 +909,66 @@ ${themeDecls(surface)}
             value={state.padding || ""}
             onChange={(e) => updateProp("padding", e.target.value)}
             style={styles.input}
-            placeholder="e.g. 16px"
+            placeholder="e.g. 16px — elements are %-positioned, so this pads card content, not element boxes"
           />
         </div>
 
         <div style={styles.propsRow}>
-          <label style={styles.label}>Font Size</label>
-          <input
-            type="text"
-            value={state.fontSize || ""}
-            onChange={(e) => updateProp("fontSize", e.target.value)}
-            style={styles.input}
-            placeholder="e.g. 14px"
-          />
+          <label style={styles.label}>Theme Presets</label>
+          <button onClick={handleSavePreset} style={styles.smallBtn}>
+            Save current theme
+          </button>
+          {themePresets.map((p) => (
+            <div key={p.name} style={styles.savedRow}>
+              <span style={styles.savedName} title={p.name}>
+                {p.name}
+              </span>
+              <button
+                onClick={() =>
+                  commit((s) => ({
+                    ...s,
+                    theme: p.theme,
+                    bgColor: p.bgColor,
+                    glassTint: p.glassTint,
+                    gradientFrom: p.gradientFrom,
+                    gradientTo: p.gradientTo,
+                    border: p.border,
+                    borderColor: p.borderColor,
+                    borderWidth: p.borderWidth,
+                    shadow: p.shadow,
+                    shadowColor: p.shadowColor,
+                  }))
+                }
+                style={styles.smallBtn}
+              >
+                Apply
+              </button>
+              <button
+                onClick={() => {
+                  deleteThemePreset(p.name);
+                  setThemePresets(listThemePresets());
+                }}
+                style={styles.elRemove}
+              >
+                ×
+              </button>
+            </div>
+          ))}
         </div>
 
         <div style={styles.propsRow}>
           <label style={styles.label}>Saved Cards</label>
-          <button onClick={handleSave} style={styles.saveBtn}>
-            Save “{state.name}”
+          <button
+            onClick={handleSave}
+            style={{
+              ...styles.saveBtn,
+              opacity: state.name.trim() ? 1 : 0.5,
+              cursor: state.name.trim() ? "pointer" : "not-allowed",
+            }}
+          >
+            {state.name.trim()
+              ? `Save “${state.name.trim()}”`
+              : "Name the card to save"}
           </button>
           {savedList.length === 0 && (
             <span style={styles.savedEmpty}>none saved yet</span>
@@ -719,15 +1002,73 @@ ${themeDecls(surface)}
           <button onClick={clearAll} style={styles.resetBtn}>
             Reset
           </button>
+          <div style={styles.undoRow}>
+            <button
+              onClick={undo}
+              style={styles.undoBtn}
+              title="Undo"
+              disabled={!undoRef.current.length}
+            >
+              ↶
+            </button>
+            <button
+              onClick={redo}
+              style={styles.undoBtn}
+              title="Redo"
+              disabled={!redoRef.current.length}
+            >
+              ↷
+            </button>
+          </div>
           <Card {...state} relative className={state.name} ref={previewRef}>
             {cardChildren}
             {snapGuides}
           </Card>
         </div>
 
-        <button onClick={toggleCode} style={styles.generateBtn}>
-          Generate Code
-        </button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={toggleCode} style={styles.generateBtn}>
+            Generate Code
+          </button>
+          <button
+            onClick={() => setViewLive(true)}
+            style={{ ...styles.generateBtn, background: "#0ea5e9" }}
+          >
+            View Live
+          </button>
+          <button onClick={handleShare} style={styles.shareBtn}>
+            Share
+          </button>
+        </div>
+
+        {viewLive && (
+          <div style={styles.liveOverlay}>
+            <button
+              onClick={() => setViewLive(false)}
+              style={styles.liveClose}
+              title="Back to editor"
+            >
+              ×
+            </button>
+            {/* the generated CSS positions each element by its class */}
+            <style>{cssCode}</style>
+            <Card {...state} relative className={state.name}>
+              {state.elements.length ? (
+                state.elements.map((el) => {
+                  const cls = elementClasses.find((c) => c.id === el.id)
+                    ?.cls;
+                  return (
+                    <Fragment key={el.id}>
+                      {renderElement(el.type, el.props, cls)}
+                    </Fragment>
+                  );
+                })
+              ) : (
+                "Hello World"
+              )}
+            </Card>
+          </div>
+        )}
 
         {state.showCode && (
           <>
@@ -811,6 +1152,28 @@ const styles = {
     borderRadius: 4,
     backgroundColor: "#fff",
     cursor: "pointer",
+  },
+  swatchRow: {
+    display: "flex",
+    gap: 8,
+    alignItems: "center",
+  },
+  sizeIcon: {
+    fontSize: 13,
+    color: "#666",
+    flexShrink: 0,
+    userSelect: "none",
+  },
+  miniSwatch: {
+    width: 32,
+    height: 32,
+    padding: 2,
+    border: "1px solid #ccc",
+    borderRadius: 6,
+    cursor: "pointer",
+    backgroundColor: "#fff",
+    flexShrink: 0,
+    boxSizing: "border-box",
   },
   input: {
     width: "100%",
@@ -897,6 +1260,8 @@ const styles = {
   bigPreview: {
     position: "relative",
     minHeight: 380,
+    // clear the card by ~100px top and bottom so the full card shows
+    padding: "100px 16px",
     borderRadius: 8,
     border: "1px solid #ddd",
     background:
@@ -1000,5 +1365,56 @@ const styles = {
     fontSize: 12,
     cursor: "pointer",
     fontFamily: "inherit",
+  },
+  undoRow: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    display: "flex",
+    gap: 4,
+  },
+  undoBtn: {
+    width: 28,
+    height: 28,
+    background: "#fff",
+    border: "1px solid #ccc",
+    borderRadius: 6,
+    fontSize: 14,
+    cursor: "pointer",
+    fontFamily: "inherit",
+  },
+  shareBtn: {
+    background: "#238636",
+    color: "#fff",
+    border: "none",
+    borderRadius: 6,
+    padding: "10px 16px",
+    fontSize: 14,
+    cursor: "pointer",
+    fontFamily: "inherit",
+  },
+  liveOverlay: {
+    position: "fixed",
+    inset: 0,
+    zIndex: 50,
+    background:
+      "repeating-conic-gradient(#f0f0f0 0% 25%, #fff 0% 50%) 0 / 24px 24px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  liveClose: {
+    position: "absolute",
+    top: 16,
+    right: 20,
+    width: 40,
+    height: 40,
+    background: "#fff",
+    border: "1px solid #ccc",
+    borderRadius: 8,
+    fontSize: 20,
+    cursor: "pointer",
+    fontFamily: "inherit",
+    lineHeight: 1,
   },
 };

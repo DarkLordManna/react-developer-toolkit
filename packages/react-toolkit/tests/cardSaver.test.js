@@ -6,7 +6,10 @@ import {
   loadCard,
   listCards,
   deleteCard,
+  saveThemePreset,
+  listThemePresets,
   STORE_KEY,
+  THEME_KEY,
 } from "../src/utils/cardSaver.js";
 
 const card = {
@@ -89,5 +92,14 @@ describe("cardSaver codec", () => {
     deleteCard("navCard");
     expect(loadCard("navCard")).toBeNull();
     expect(listCards()).toEqual([]);
+  });
+
+  it("dedupes theme presets by name (re-save replaces)", () => {
+    localStorage.setItem(THEME_KEY, "[]");
+    saveThemePreset({ name: "theme-navCard", theme: "gradient" });
+    saveThemePreset({ name: "theme-navCard", theme: "dark" });
+    const list = listThemePresets();
+    expect(list).toHaveLength(1);
+    expect(list[0].theme).toBe("dark");
   });
 });
