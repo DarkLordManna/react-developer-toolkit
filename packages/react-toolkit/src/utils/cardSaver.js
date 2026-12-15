@@ -4,15 +4,22 @@
 // x/y/w/h (% * 100 as i16), prop count, key/value string-index pairs.
 // -1 means "not set". storage is a JSON array of { name, ts, data } entries.
 
-const MAGIC = 0x43524431; // "CRD1"
+const MAGIC = 0x43524432; // "CRD2" — CARD_KEYS grew (added gradientFrom/To, borderColor/Width, shadowColor)
+const MAGIC_V1 = 0x43524431; // "CRD1" — old 10-key layout, still readable
+const V1_KEYS = ["name", "theme", "bgColor", "glassTint", "border", "shadow", "padding", "fontSize", "width", "height"];
 const STORE_KEY = "react-toolkit-saved-cards";
 const CARD_KEYS = [
   "name",
   "theme",
   "bgColor",
   "glassTint",
+  "gradientFrom",
+  "gradientTo",
   "border",
+  "borderColor",
+  "borderWidth",
   "shadow",
+  "shadowColor",
   "padding",
   "fontSize",
   "width",
@@ -98,7 +105,8 @@ export function decodeCard(data) {
   let o = 0;
   const magic = dv.getInt32(o, true);
   o += 4;
-  if (magic !== MAGIC) throw new Error("not a saved card");
+  if (magic !== MAGIC && magic !== MAGIC_V1) throw new Error("not a saved card");
+  const keys = magic === MAGIC_V1 ? V1_KEYS : CARD_KEYS;
   const count = dv.getInt16(o, true);
   o += 2;
   const strs = [];
@@ -110,7 +118,7 @@ export function decodeCard(data) {
   }
   const take = (i) => (i < 0 ? undefined : strs[i]);
   const card = {};
-  for (const k of CARD_KEYS) {
+  for (const k of keys) {
     card[k] = take(dv.getInt16(o, true));
     o += 2;
   }

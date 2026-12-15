@@ -23,7 +23,8 @@ const cardThemes = {
 };
 
 function hexA(hex, a) {
-  const h = String(hex || "#000000").replace("#", "");
+  let h = String(hex || "#000000").replace("#", "");
+  if (h.length === 8) h = h.slice(0, 6); // drop RRGGBBAA alpha; caller supplies its own
   const full = h.length === 3 ? h.replace(/./g, (c) => c + c) : h;
   const n = parseInt(full, 16);
   if (Number.isNaN(n)) return `rgba(0, 0, 0, ${a})`;
@@ -58,7 +59,7 @@ function themeStyle(
   switch (theme) {
     case "glass":
       return {
-        background: `${glassTint}26`,
+        background: hexA(bgColor || glassTint, 0.15),
         // the glass surface is light, so dark text reads best on it
         color: "#1f2430",
         border: "1px solid rgba(255, 255, 255, 0.55)",

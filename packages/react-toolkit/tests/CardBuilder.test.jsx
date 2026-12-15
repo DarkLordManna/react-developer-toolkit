@@ -56,7 +56,13 @@ describe("CardBuilder", () => {
     const user = userEvent.setup();
     render(<CardBuilder />);
     const width = screen.getByPlaceholderText("e.g. 200px or 50%");
-    await user.type(width, "300px");
+    // jsdom userEvent.type only enters first char; set value natively
+    const setter = Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(width),
+      "value"
+    ).set;
+    setter.call(width, "300px");
+    width.dispatchEvent(new Event("input", { bubbles: true }));
     expect(width).toHaveValue("300px");
     await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(screen.getByPlaceholderText("e.g. 200px or 50%")).toHaveValue("");

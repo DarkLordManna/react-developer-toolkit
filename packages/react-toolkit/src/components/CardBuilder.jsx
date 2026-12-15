@@ -22,6 +22,7 @@ import {
   renderElement,
 } from "./cardElements.jsx";
 import Card from "./Card.jsx";
+import ColorPicker from "./ColorPicker.jsx";
 import {
   saveCard,
   loadCard,
@@ -53,6 +54,28 @@ const defaultState = {
   pinType: false,
 };
 
+const Section = ({ title, open, onToggle, children }) => (
+  <div style={styles.section}>
+    <div
+      style={{
+        ...styles.sectionTitle,
+        cursor: "pointer",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        userSelect: "none",
+      }}
+      onClick={onToggle}
+    >
+      <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        {open ? "▾" : "▸"}
+        {title}
+      </span>
+    </div>
+    {open && <div style={{ display: "flex", flexDirection: "column", gap: 12 }} onClick={(e) => e.stopPropagation()}>{children}</div>}
+  </div>
+);
+
 export default function CardBuilder() {
   const [state, setState] = useState(defaultState);
   const [selType, setSelType] = useState(Object.keys(contentElements)[0]);
@@ -62,6 +85,13 @@ export default function CardBuilder() {
   const [viewLive, setViewLive] = useState(false);
   const [savedList, setSavedList] = useState(() => listCards());
   const [themePresets, setThemePresets] = useState(() => listThemePresets());
+  const [openSections, setOpenSections] = useState({
+    cardSettings: true,
+    borderShadow: true,
+    elements: true,
+    cardDimensions: true,
+    presets: false,
+  });
 
   // drag / resize state
   const [drag, setDrag] = useState(null); // { id, mode, startX, startY, origPos }
@@ -611,13 +641,20 @@ ${themeDecls(surface)}
       })
     : "Hello World";
 
+  const toggleSection = (k) => setOpenSections((s) => ({ ...s, [k]: !s[k] }));
+
   return (
     <div style={styles.shell}>
       {/* Properties */}
       <section style={styles.propsCol}>
         <h2 style={styles.colTitle}>Properties</h2>
 
-        <div style={styles.propsRow}>
+        <Section
+          title="Card Settings"
+          open={openSections.cardSettings}
+          onToggle={() => toggleSection("cardSettings")}
+        >
+          <div style={styles.propsRow}>
           <label style={styles.label}>Card Name</label>
           <input
             type="text"
@@ -647,11 +684,10 @@ ${themeDecls(surface)}
 
         <div style={styles.propsRow}>
           <label style={styles.label}>Background Color</label>
-          <input
-            type="color"
+          <ColorPicker
             value={state.bgColor}
-            onChange={(e) => updateProp("bgColor", e.target.value)}
-            style={styles.colorSwatch}
+            onChange={(v) => updateProp("bgColor", v)}
+            size={34}
           />
         </div>
 
@@ -659,32 +695,35 @@ ${themeDecls(surface)}
           <>
             <div style={styles.propsRow}>
               <label style={styles.label}>Gradient From</label>
-              <input
-                type="color"
+              <ColorPicker
                 value={state.gradientFrom || "#667eea"}
-                onChange={(e) => updateProp("gradientFrom", e.target.value)}
-                style={styles.colorSwatch}
+                onChange={(v) => updateProp("gradientFrom", v)}
+                size={34}
               />
             </div>
             <div style={styles.propsRow}>
               <label style={styles.label}>Gradient To</label>
-              <input
-                type="color"
+              <ColorPicker
                 value={state.gradientTo || "#764ba2"}
-                onChange={(e) => updateProp("gradientTo", e.target.value)}
-                style={styles.colorSwatch}
+                onChange={(v) => updateProp("gradientTo", v)}
+                size={34}
               />
             </div>
           </>
         )}
+        </Section>
 
-        <div style={styles.propsRow}>
+        <Section
+          title="Border &amp; Shadow"
+          open={openSections.borderShadow}
+          onToggle={() => toggleSection("borderShadow")}
+        >
+          <div style={styles.propsRow}>
           <label style={styles.label}>Border Color</label>
-          <input
-            type="color"
+          <ColorPicker
             value={state.borderColor || "#e0e0e0"}
-            onChange={(e) => updateProp("borderColor", e.target.value)}
-            style={styles.colorSwatch}
+            onChange={(v) => updateProp("borderColor", v)}
+            size={34}
           />
         </div>
 
@@ -713,14 +752,14 @@ ${themeDecls(surface)}
               <option value="lg">Large</option>
               <option value="xl">XL</option>
             </select>
-            <input
-              type="color"
+            <ColorPicker
               value={state.shadowColor || "#000000"}
-              onChange={(e) => updateProp("shadowColor", e.target.value)}
-              style={styles.colorSwatch}
+              onChange={(v) => updateProp("shadowColor", v)}
+              size={34}
             />
           </div>
         </div>
+        </Section>
 
         <div style={styles.propsRow}>
           <label style={styles.label}>Add Element</label>
@@ -753,7 +792,12 @@ ${themeDecls(surface)}
           </div>
         </div>
 
-        {state.elements.map((el, i) => {
+        <Section
+          title="Elements"
+          open={openSections.elements}
+          onToggle={() => toggleSection("elements")}
+        >
+          {state.elements.map((el, i) => {
           const open = el.id === selectedId;
           return (
             <div
@@ -802,17 +846,14 @@ ${themeDecls(surface)}
                   f.type === "color" ? (
                     <div key={f.k} style={styles.swatchRow}>
                       <label style={styles.label}>{f.k}</label>
-                      <input
-                        type="color"
+                      <ColorPicker
                         value={
-                          /^#[0-9a-fA-F]{6}$/.test(el.props[f.k] || "")
+                          /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(el.props[f.k] || "")
                             ? el.props[f.k]
                             : "#000000"
                         }
-                        onChange={(e) =>
-                          updateElProp(el.id, f.k, e.target.value)
-                        }
-                        style={styles.miniSwatch}
+                        onChange={(v) => updateElProp(el.id, f.k, v)}
+                        size={32}
                       />
                     </div>
                   ) : f.type === "size" ? (
@@ -864,8 +905,14 @@ ${themeDecls(surface)}
             </div>
           );
         })}
+        </Section>
 
-        <div style={styles.propsRow}>
+        <Section
+          title="Card Dimensions"
+          open={openSections.cardDimensions}
+          onToggle={() => toggleSection("cardDimensions")}
+        >
+          <div style={styles.propsRow}>
           <label style={styles.label}>Width</label>
           <input
             type="text"
@@ -912,8 +959,14 @@ ${themeDecls(surface)}
             placeholder="e.g. 16px — elements are %-positioned, so this pads card content, not element boxes"
           />
         </div>
+        </Section>
 
-        <div style={styles.propsRow}>
+        <Section
+          title="Presets"
+          open={openSections.presets}
+          onToggle={() => toggleSection("presets")}
+        >
+          <div style={styles.propsRow}>
           <label style={styles.label}>Theme Presets</label>
           <button onClick={handleSavePreset} style={styles.smallBtn}>
             Save current theme
@@ -993,6 +1046,7 @@ ${themeDecls(surface)}
             </div>
           ))}
         </div>
+        </Section>
       </section>
 
       {/* Preview + Code */}
@@ -1118,6 +1172,21 @@ const styles = {
     fontWeight: 600,
     margin: 0,
     textAlign: "center",
+  },
+  section: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+    marginBottom: 16,
+    borderBottom: "1px solid #eee",
+    paddingBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: 600,
+    color: "#555",
+    padding: "0 4px",
+    marginBottom: 4,
   },
   propsCol: {
     width: 300,
